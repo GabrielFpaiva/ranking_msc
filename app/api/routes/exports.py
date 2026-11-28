@@ -2,14 +2,13 @@
 app.api.routes.exports
 ~~~~~~~~~~~~~~~~~~~~~~
 
-GET /api/exports/excel — download do último relatório Excel gerado.
+GET /api/exports/excel — gera e baixa o Excel de pendências.
 GET /api/exports/pdf — gera/baixa o PDF da Visão Executiva.
 """
 
 from __future__ import annotations
 
 from datetime import datetime
-from pathlib import Path
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from fastapi.responses import FileResponse
@@ -32,6 +31,7 @@ from ranking_msc.outputs.executive_pdf import (
     RecItem,
     write_executive_pdf,
 )
+from ranking_msc.outputs.reports import export_issues_excel
 
 router = APIRouter(
     prefix="/api",
@@ -182,23 +182,22 @@ def download_excel(
         pattern=r"^[0-9]{4}-[0-9]{2}$",
     ),
 ) -> FileResponse:
-    """Retorna o Excel de pendências para o ente/competência indicados.
+    """Gera na hora o Excel de pendências do ente/competência a partir do armazenamento.
 
-    O arquivo é gerado pelo ``POST /api/run`` e fica em
-    ``data/reports/pendencias_<siconfi>_<competencia>.xlsx``.
+    Não depende de arquivo deixado pelo ``POST /api/run``: no Render o disco é
+    apagado a cada reinício.
     """
-    reports = absolute_reports_dir()
+    pendencias = _load_snapshot_or_404(siconfi, competencia)
+    meta = get_store().load_rule_ids(MatrizRef(siconfi, competencia))
+    rule_ids = meta if meta is not None else list(get_settings().rules.enabled)
     filename = f"pendencias_{siconfi}_{competencia}.xlsx"
-    filepath: Path = reports / filename
-
-    if not filepath.is_file():
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail=(
-                f"Relatório '{filename}' não encontrado. "
-                f"Execute o pipeline primeiro via POST /api/run."
-            ),
-        )
+    filepath = export_issues_excel(
+        pendencias,
+        competencia,
+        output_dir=absolute_reports_dir(),
+        filename=filename,
+        score_result=calculate_score(pendencias, rule_ids),
+    )
 
     return FileResponse(
         path=str(filepath),

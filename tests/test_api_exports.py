@@ -66,12 +66,28 @@ class TestExcelExport:
             == "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
         )
 
+    def test_excel_gerado_na_hora_sem_arquivo_do_run(
+        self,
+        populated_exports: tuple[str, str, Path],
+        tmp_path: Path,
+    ) -> None:
+        """Disco apagado (reinício do Render): o Excel sai do armazenamento mesmo assim."""
+        siconfi, competencia, _ = populated_exports
+        for arquivo in (tmp_path / "reports").glob("*.xlsx"):
+            arquivo.unlink()
+        response = TestClient(app).get(
+            "/api/exports/excel",
+            params={"siconfi": siconfi, "competencia": competencia},
+        )
+        assert response.status_code == 200
+        assert response.content[:2] == b"PK"  # xlsx é um zip
+
     def test_excel_404_quando_arquivo_ausente(
         self,
         tmp_path: Path,
         monkeypatch: pytest.MonkeyPatch,
     ) -> None:
-        """404 quando o pipeline ainda não gerou o Excel para o ente/competência."""
+        """404 quando não há resultado do motor para o ente/competência."""
         reports = tmp_path / "reports"
         reports.mkdir()
         monkeypatch.setattr(api_deps, "absolute_reports_dir", lambda: reports)
@@ -85,7 +101,7 @@ class TestExcelExport:
             params={"siconfi": "9999999XX", "competencia": "2099-01"},
         )
         assert response.status_code == 404
-        assert "Execute o pipeline" in response.json()["detail"]
+        assert "Snapshot não encontrado" in response.json()["detail"]
 
 
 class TestPdfExport:
