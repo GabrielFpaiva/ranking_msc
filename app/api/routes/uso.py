@@ -24,7 +24,7 @@ from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
 
-from app.api.deps import absolute_uso_dir, get_current_user
+from app.api.deps import absolute_uso_dir, get_current_user, get_settings
 from app.api.schemas import (
     HeartbeatIn,
     UsoAnualOut,
@@ -99,7 +99,9 @@ def get_uso_hoje(usuario: str = Depends(get_current_user)) -> UsoHojeOut:  # noq
     """
     with LOCK_USO:
         hoje = dia_local()
-        gravado = ler_mes(absolute_uso_dir(), hoje[:7], usuario)
+        gravado = ler_mes(
+            absolute_uso_dir(), hoje[:7], usuario, db_url=get_settings().database.url
+        )
 
         aberto_s = sum(tempo.aberto_s for (dia, _), tempo in gravado.items() if dia == hoje)
         ativo_s = sum(tempo.ativo_s for (dia, _), tempo in gravado.items() if dia == hoje)
@@ -155,7 +157,8 @@ def get_uso_historico(
     ref_normalizado = referencia.isoformat()
     with LOCK_USO:
         agregado, inicio, fim = agregado_do_periodo(
-            absolute_uso_dir(), escala, ref_normalizado, usuario, buffer=ACUMULADOR.espiar()
+            absolute_uso_dir(), escala, ref_normalizado, usuario, buffer=ACUMULADOR.espiar(),
+            db_url=get_settings().database.url,
         )
 
     # Série diária: mês inteiro de ref, com zeros preenchidos.
@@ -237,7 +240,8 @@ def get_uso_anual(
                 por_rota=tempo.por_rota,
             )
             for ano_mes, tempo in agregado_do_ano(
-                absolute_uso_dir(), ano, usuario, buffer=ACUMULADOR.espiar()
+                absolute_uso_dir(), ano, usuario, buffer=ACUMULADOR.espiar(),
+                db_url=get_settings().database.url,
             )
         ]
 

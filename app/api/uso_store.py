@@ -12,6 +12,11 @@ Formato em disco: ``data/uso/<YYYY-MM>.jsonl``, uma linha por flush, contendo
 reinícios do servidor; gravar totais faria o contador andar para trás depois
 de um restart no meio do dia.
 
+Com ``database.url``/``DATABASE_URL`` configurado (F7-06), ``escrever_flush`` e
+``ler_mes`` usam a tabela ``uso`` do Postgres em vez do JSONL — cada flush soma
+os deltas na linha ``(usuario, dia, rota)`` — e a compactação não se aplica.
+O resto do módulo só agrega o que essas duas devolvem.
+
 Meses fechados são compactados em ``<YYYY-MM>.agg.jsonl`` com uma linha por
 ``(usuario, dia, rota)`` e servidos de cache de módulo.
 
@@ -34,6 +39,11 @@ from dataclasses import dataclass, field
 from datetime import date, datetime, timedelta
 from pathlib import Path
 from zoneinfo import ZoneInfo
+
+import psycopg
+
+from ranking_msc.exceptions import DatabaseError
+from ranking_msc.io.db import connect
 
 logger = logging.getLogger("ranking_msc")
 
@@ -214,18 +224,27 @@ def _caminho_mes(uso_dir: Path, ano_mes: str) -> Path | None:
     return bruto if bruto.exists() else None
 
 
-def escrever_flush(uso_dir: Path, dados: dict[ChaveUso, TempoUso]) -> int:
-    """Anexa os deltas acumulados ao JSONL do mês correspondente.
+def escrever_flush(
+    uso_dir: Path, dados: dict[ChaveUso, TempoUso], *, db_url: str = ""
+) -> int:
+    """Anexa os deltas acumulados ao JSONL do mês correspondente (ou soma no banco).
 
     Args:
         uso_dir: diretório de tempo de uso (``settings.paths.uso_dir``).
         dados: saída de ``Acumulador.drenar()``.
+        db_url: URL do Postgres; quando informada, grava na tabela ``uso``.
 
     Returns:
         Quantidade de linhas escritas.
+
+    Raises:
+        OSError: falha de disco.
+        DatabaseError: falha no banco (quem chama restaura o buffer).
     """
     if not dados:
         return 0
+    if db_url:
+        return _somar_no_banco(db_url, dados)
 
     uso_dir.mkdir(parents=True, exist_ok=True)
     carimbo = datetime.now(tz=FUSO).isoformat(timespec="seconds")
@@ -267,6 +286,22 @@ def escrever_flush(uso_dir: Path, dados: dict[ChaveUso, TempoUso]) -> int:
                     temporario.unlink(missing_ok=True)
             total += len(linhas)
     return total
+
+
+def _somar_no_banco(db_url: str, dados: dict[ChaveUso, TempoUso]) -> int:
+    """Soma os deltas na tabela ``uso``, numa transação só."""
+    try:
+        with connect(db_url) as conn, conn.transaction(), conn.cursor() as cur:
+            cur.executemany(
+                "insert into uso (usuario, dia, rota, aberto_s, ativo_s)"
+                " values (%s, %s, %s, %s, %s) on conflict (usuario, dia, rota) do update"
+                " set aberto_s = uso.aberto_s + excluded.aberto_s,"
+                " ativo_s = uso.ativo_s + excluded.ativo_s",
+                [(c.usuario, c.dia, c.rota, t.aberto_s, t.ativo_s) for c, t in dados.items()],
+            )
+    except psycopg.Error as exc:
+        raise DatabaseError(f"Falha ao gravar tempo de uso: {exc}") from exc
+    return len(dados)
 
 
 def _parse_linhas_uso(caminho: Path) -> Iterator[tuple[ChaveUso, TempoUso]]:
@@ -333,17 +368,28 @@ def _parse_linhas_uso(caminho: Path) -> Iterator[tuple[ChaveUso, TempoUso]]:
             yield chave, tempo
 
 
-def ler_mes(uso_dir: Path, ano_mes: str, usuario: str) -> dict[tuple[str, str], TempoUso]:
+def ler_mes(
+    uso_dir: Path, ano_mes: str, usuario: str, *, db_url: str = ""
+) -> dict[tuple[str, str], TempoUso]:
     """Soma os deltas de um mês para um usuário, agrupados por ``(dia, rota)``.
 
     Args:
         uso_dir: diretório de tempo de uso.
         ano_mes: mês em ``YYYY-MM``.
         usuario: username do JWT.
+        db_url: URL do Postgres; quando informada, lê da tabela ``uso``.
 
     Returns:
         Mapa de ``(dia, rota)`` para ``TempoUso``. Vazio se o mês não existe.
     """
+    if db_url:
+        with connect(db_url) as conn:
+            rows = conn.execute(
+                "select to_char(dia, 'YYYY-MM-DD'), rota, aberto_s, ativo_s from uso"
+                " where usuario = %s and to_char(dia, 'YYYY-MM') = %s",
+                (usuario, ano_mes),
+            ).fetchall()
+        return {(dia, rota): TempoUso(aberto_s=a, ativo_s=b) for dia, rota, a, b in rows}
     agregado: dict[tuple[str, str], TempoUso] = {}
     with _LOCK_ARQUIVO:
         caminho = _caminho_mes(uso_dir, ano_mes)
@@ -484,6 +530,7 @@ def agregado_do_mes(
     ano_mes: str,
     usuario: str,
     ano_mes_corrente: str | None = None,
+    db_url: str = "",
 ) -> dict[tuple[str, str], TempoUso]:
     """Agregado de um mês para um usuário, com cache para meses fechados.
 
@@ -502,17 +549,18 @@ def agregado_do_mes(
         ano_mes: mês pedido, em ``YYYY-MM``.
         usuario: username do JWT.
         ano_mes_corrente: mês em curso; se ``None``, calculado do dia local.
+        db_url: URL do Postgres; vazia lê o JSONL de ``uso_dir``.
 
     Returns:
         Mapa de ``(dia, rota)`` para ``TempoUso``.
     """
     corrente = ano_mes_corrente or dia_local()[:7]
     if ano_mes >= corrente:
-        return ler_mes(uso_dir, ano_mes, usuario)
+        return ler_mes(uso_dir, ano_mes, usuario, db_url=db_url)
 
-    chave = (str(uso_dir), ano_mes, usuario)
+    chave = (db_url or str(uso_dir), ano_mes, usuario)
     if chave not in _CACHE_MES:
-        _CACHE_MES[chave] = ler_mes(uso_dir, ano_mes, usuario)
+        _CACHE_MES[chave] = ler_mes(uso_dir, ano_mes, usuario, db_url=db_url)
     return _CACHE_MES[chave]
 
 
@@ -635,6 +683,7 @@ def agregado_do_periodo(
     ref: str,
     usuario: str,
     buffer: dict[ChaveUso, TempoUso] | None = None,
+    db_url: str = "",
 ) -> tuple[dict[tuple[str, str], TempoUso], str, str]:
     """Agregado combinado do período de ``escala`` que contém ``ref``, mais o intervalo.
 
@@ -672,6 +721,7 @@ def agregado_do_periodo(
             ``[inicio, fim]`` resultante — ver ``sobrepor_buffer``. Se
             ``None`` (default) ou vazio, nenhuma sobreposição ocorre; é o que
             os testes que querem só o disco usam.
+        db_url: URL do Postgres; vazia lê o JSONL de ``uso_dir``.
 
     Returns:
         Tupla ``(agregado, inicio, fim)`` — ``agregado`` é o mapa combinado de
@@ -685,14 +735,14 @@ def agregado_do_periodo(
     ano_mes = date.fromisoformat(ref).isoformat()[:7]
     inicio, fim = intervalo(escala, ref)
 
-    agregado = dict(agregado_do_mes(uso_dir, ano_mes, usuario))
+    agregado = dict(agregado_do_mes(uso_dir, ano_mes, usuario, db_url=db_url))
 
     ano_mes_inicio = inicio[:7]
     if ano_mes_inicio != ano_mes:
-        agregado.update(agregado_do_mes(uso_dir, ano_mes_inicio, usuario))
+        agregado.update(agregado_do_mes(uso_dir, ano_mes_inicio, usuario, db_url=db_url))
     ano_mes_fim = fim[:7]
     if ano_mes_fim != ano_mes:
-        agregado.update(agregado_do_mes(uso_dir, ano_mes_fim, usuario))
+        agregado.update(agregado_do_mes(uso_dir, ano_mes_fim, usuario, db_url=db_url))
 
     if buffer:
         agregado = sobrepor_buffer(agregado, buffer, usuario, inicio, fim)
@@ -705,6 +755,7 @@ def agregado_do_ano(
     ano: int,
     usuario: str,
     buffer: dict[ChaveUso, TempoUso] | None = None,
+    db_url: str = "",
 ) -> list[tuple[str, TotalComRotas]]:
     """Totais mensais de ``ano`` para um usuário — doze meses, sempre completos.
 
@@ -731,6 +782,7 @@ def agregado_do_ano(
             mês (primeiro ao último dia). Se ``None`` (default) ou vazio,
             nenhuma sobreposição ocorre — meses fechados nunca têm buffer
             relevante de qualquer forma, só o mês corrente pode.
+        db_url: URL do Postgres; vazia lê o JSONL de ``uso_dir``.
 
     Returns:
         Lista de doze pares ``(YYYY-MM, TotalComRotas)``, de janeiro a
@@ -740,7 +792,7 @@ def agregado_do_ano(
     resultado: list[tuple[str, TotalComRotas]] = []
     for mes in range(1, 13):
         ano_mes = f"{ano:04d}-{mes:02d}"
-        agregado_mes = agregado_do_mes(uso_dir, ano_mes, usuario)
+        agregado_mes = agregado_do_mes(uso_dir, ano_mes, usuario, db_url=db_url)
         if buffer:
             ultimo_dia_num = calendar.monthrange(ano, mes)[1]
             agregado_mes = sobrepor_buffer(

@@ -896,3 +896,31 @@ class TestAgregadoDoAnoComBuffer:
 
         assert primeiro["2025-07"].aberto_s == 150
         assert segundo["2025-07"].aberto_s == 150
+
+
+def test_flush_no_banco_soma_deltas_e_ler_mes_devolve_total(pg_url: str, tmp_path: Path) -> None:
+    """Com db_url, dois flushes somam na mesma linha e nada vai para o disco."""
+    from app.api.uso_store import ChaveUso, TempoUso, escrever_flush, ler_mes
+
+    chave = ChaveUso(usuario="ana", dia="2026-11-28", rota="/inicio")
+    outra = ChaveUso(usuario="bia", dia="2026-11-28", rota="/inicio")
+    lote = {chave: TempoUso(60, 30), outra: TempoUso(5, 5)}
+    assert escrever_flush(tmp_path, lote, db_url=pg_url) == 2
+    escrever_flush(tmp_path, {chave: TempoUso(40, 10)}, db_url=pg_url)
+
+    assert ler_mes(tmp_path, "2026-11", "ana", db_url=pg_url) == {
+        ("2026-11-28", "/inicio"): TempoUso(100, 40)
+    }
+    assert ler_mes(tmp_path, "2026-10", "ana", db_url=pg_url) == {}
+    assert not list(tmp_path.iterdir())
+
+
+def test_flush_no_banco_falha_levanta_databaseerror(tmp_path: Path) -> None:
+    """Banco fora do ar → DatabaseError (o flush do main restaura o buffer)."""
+    from app.api.uso_store import ChaveUso, TempoUso, escrever_flush
+
+    from ranking_msc.exceptions import DatabaseError
+
+    chave = ChaveUso(usuario="ana", dia="2026-11-28", rota="/inicio")
+    with pytest.raises(DatabaseError):
+        escrever_flush(tmp_path, {chave: TempoUso(1, 1)}, db_url="postgresql://x:y@127.0.0.1:1/z")

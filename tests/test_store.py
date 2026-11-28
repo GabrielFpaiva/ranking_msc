@@ -8,10 +8,8 @@ from __future__ import annotations
 
 import os
 import uuid
-from collections.abc import Generator
 from datetime import datetime
 from pathlib import Path
-from urllib.parse import quote
 
 import pandas as pd
 import psycopg
@@ -21,7 +19,6 @@ import ranking_msc.rules  # noqa: F401  -- popular RULE_REGISTRY
 from ranking_msc.config.settings import DatabaseSettings, Settings, load_settings
 from ranking_msc.engine.executor import EngineContext, run_engine
 from ranking_msc.exceptions import SnapshotError, SnapshotNotFoundError
-from ranking_msc.io.db import apply_migrations
 from ranking_msc.io.reader_msc import read_msc_csv
 from ranking_msc.io.store import (
     ExecucaoRegistro,
@@ -68,23 +65,6 @@ def msc_real() -> pd.DataFrame:
     """Matriz real de 12/2025 normalizada (~29 mil linhas)."""
     raw = read_msc_csv(_AMOSTRAS / "2507507EX-2025-12-001.csv")
     return normalize_ic(raw.df)
-
-
-@pytest.fixture
-def pg_url() -> Generator[str, None, None]:
-    """URL do banco de teste num schema novo, já migrado e apagado ao fim."""
-    schema = f"teste_{uuid.uuid4().hex[:12]}"
-    with psycopg.connect(TEST_URL, autocommit=True) as admin:
-        admin.execute(f"create schema {schema}")
-    sep = "&" if "?" in TEST_URL else "?"
-    url = f"{TEST_URL}{sep}options={quote(f'-c search_path={schema}')}"
-    try:
-        with psycopg.connect(url) as conn:
-            apply_migrations(conn)
-        yield url
-    finally:
-        with psycopg.connect(TEST_URL, autocommit=True) as admin:
-            admin.execute(f"drop schema {schema} cascade")
 
 
 # ---------------------------------------------------------------------------

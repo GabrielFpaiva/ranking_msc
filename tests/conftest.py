@@ -9,8 +9,10 @@ from __future__ import annotations
 
 import io
 import os
+import uuid
 from collections.abc import Callable, Generator
 from pathlib import Path
+from urllib.parse import quote
 
 import pytest
 
@@ -172,3 +174,30 @@ def msc_csv_bytesio(msc_csv_bytes: bytes) -> io.BytesIO:
 def build_msc_csv() -> Callable[..., bytes]:
     """Retorna a função _build_msc_csv_bytes para uso em testes."""
     return _build_msc_csv_bytes
+
+
+@pytest.fixture
+def pg_url() -> Generator[str, None, None]:
+    """URL do Postgres de teste num schema novo, já migrado e apagado ao fim.
+
+    Pula o teste sem ``MCRA_TEST_DATABASE_URL`` (no CI ela aponta para o serviço Postgres).
+    """
+    import psycopg
+
+    from ranking_msc.io.db import apply_migrations
+
+    base = os.environ.get("MCRA_TEST_DATABASE_URL", "")
+    if not base:
+        pytest.skip("MCRA_TEST_DATABASE_URL não definida")
+    schema = f"teste_{uuid.uuid4().hex[:12]}"
+    with psycopg.connect(base, autocommit=True) as admin:
+        admin.execute(f"create schema {schema}")
+    sep = "&" if "?" in base else "?"
+    url = f"{base}{sep}options={quote(f'-c search_path={schema}')}"
+    try:
+        with psycopg.connect(url) as conn:
+            apply_migrations(conn)
+        yield url
+    finally:
+        with psycopg.connect(base, autocommit=True) as admin:
+            admin.execute(f"drop schema {schema} cascade")
