@@ -2,27 +2,27 @@
 app.api.routes.exports
 ~~~~~~~~~~~~~~~~~~~~~~
 
-GET /api/exports/excel — download do último relatório Excel gerado.
+GET /api/exports/excel — gera e baixa o Excel de pendências.
 GET /api/exports/pdf — gera/baixa o PDF da Visão Executiva.
 """
 
 from __future__ import annotations
 
 from datetime import datetime
-from pathlib import Path
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from fastapi.responses import FileResponse
 
 from app.api.deps import (
     absolute_reports_dir,
-    absolute_snapshots_dir,
     get_current_user,
     get_settings,
+    get_store,
 )
 from ranking_msc.engine.compare_periods import compare_periods
 from ranking_msc.engine.score_engine import calculate_score
 from ranking_msc.exceptions import SnapshotCorruptError, SnapshotNotFoundError
+from ranking_msc.io.store import MatrizRef
 from ranking_msc.outputs.aggregations import derive_recommendations
 from ranking_msc.outputs.executive_pdf import (
     DimItem,
@@ -31,7 +31,7 @@ from ranking_msc.outputs.executive_pdf import (
     RecItem,
     write_executive_pdf,
 )
-from ranking_msc.outputs.snapshot import read_scoring_metadata, read_snapshot
+from ranking_msc.outputs.reports import export_issues_excel
 
 router = APIRouter(
     prefix="/api",
@@ -41,9 +41,9 @@ router = APIRouter(
 
 
 def _load_snapshot_or_404(siconfi: str, competencia: str):
-    base = absolute_snapshots_dir() / siconfi
+    store, ref = get_store(), MatrizRef(siconfi, competencia)
     try:
-        return read_snapshot(competencia, base_dir=base, label="resultado_regras")
+        return store.load_resultado(ref)
     except SnapshotNotFoundError as exc:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
@@ -58,15 +58,10 @@ def _load_snapshot_or_404(siconfi: str, competencia: str):
 
 def _discover_pdf_history_competencias(siconfi: str, competencia: str) -> list[str]:
     """Descobre apenas competências relevantes ao PDF solicitado."""
-    siconfi_dir = absolute_snapshots_dir() / siconfi
-    if not siconfi_dir.is_dir():
-        return [competencia]
-
-    competencias = sorted(
-        path.parent.name
-        for path in siconfi_dir.glob("*/resultado_regras.parquet")
-        if path.parent.name <= competencia
-    )
+    competencias = [
+        r.competencia for r in get_store().list_refs(siconfi, "previa")
+        if r.competencia <= competencia
+    ]
     if competencia not in competencias:
         competencias.append(competencia)
         competencias.sort()
@@ -75,12 +70,12 @@ def _discover_pdf_history_competencias(siconfi: str, competencia: str) -> list[s
 def _build_pdf_payload(siconfi: str, competencia: str) -> ExecutivePdfPayload:
     settings = get_settings()
     pendencias = _load_snapshot_or_404(siconfi, competencia)
-    meta = read_scoring_metadata(competencia, base_dir=absolute_snapshots_dir() / siconfi)
+    meta = get_store().load_rule_ids(MatrizRef(siconfi, competencia))
     rule_ids = meta if meta is not None else list(settings.rules.enabled)
     score = calculate_score(pendencias, rule_ids)
     comparison = compare_periods(
         siconfi=siconfi,
-        snapshots_dir=absolute_snapshots_dir(),
+        store=get_store(),
         settings=settings,
         competencias=_discover_pdf_history_competencias(siconfi, competencia),
     )
@@ -187,23 +182,22 @@ def download_excel(
         pattern=r"^[0-9]{4}-[0-9]{2}$",
     ),
 ) -> FileResponse:
-    """Retorna o Excel de pendências para o ente/competência indicados.
+    """Gera na hora o Excel de pendências do ente/competência a partir do armazenamento.
 
-    O arquivo é gerado pelo ``POST /api/run`` e fica em
-    ``data/reports/pendencias_<siconfi>_<competencia>.xlsx``.
+    Não depende de arquivo deixado pelo ``POST /api/run``: no Render o disco é
+    apagado a cada reinício.
     """
-    reports = absolute_reports_dir()
+    pendencias = _load_snapshot_or_404(siconfi, competencia)
+    meta = get_store().load_rule_ids(MatrizRef(siconfi, competencia))
+    rule_ids = meta if meta is not None else list(get_settings().rules.enabled)
     filename = f"pendencias_{siconfi}_{competencia}.xlsx"
-    filepath: Path = reports / filename
-
-    if not filepath.is_file():
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail=(
-                f"Relatório '{filename}' não encontrado. "
-                f"Execute o pipeline primeiro via POST /api/run."
-            ),
-        )
+    filepath = export_issues_excel(
+        pendencias,
+        competencia,
+        output_dir=absolute_reports_dir(),
+        filename=filename,
+        score_result=calculate_score(pendencias, rule_ids),
+    )
 
     return FileResponse(
         path=str(filepath),
