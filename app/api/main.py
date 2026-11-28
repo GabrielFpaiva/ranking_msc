@@ -47,6 +47,7 @@ from app.api.uso_store import (
     escrever_flush,
     limpar_cache,
 )
+from ranking_msc.exceptions import DatabaseError
 
 INTERVALO_FLUSH_S = 300
 
@@ -75,17 +76,19 @@ def _flush_agora() -> None:
     with LOCK_USO:
         ano_mes_corrente = dia_local()[:7]
         uso_dir = absolute_uso_dir()
+        db_url = get_settings().database.url
         pendentes = ACUMULADOR.drenar()
         try:
             for mes in sorted({chave.dia[:7] for chave in pendentes}):
                 lote = {
                     chave: tempo for chave, tempo in pendentes.items() if chave.dia[:7] == mes
                 }
-                escrever_flush(uso_dir, lote)
+                escrever_flush(uso_dir, lote, db_url=db_url)
                 for chave in lote:
                     pendentes.pop(chave, None)
-            compactar_meses_pendentes(uso_dir, ano_mes_corrente)
-        except OSError:
+            if not db_url:  # no banco não há arquivo bruto a compactar
+                compactar_meses_pendentes(uso_dir, ano_mes_corrente)
+        except (OSError, DatabaseError):
             ACUMULADOR.restaurar(pendentes)
             raise
         finally:
