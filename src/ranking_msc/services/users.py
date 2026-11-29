@@ -7,6 +7,11 @@ da senha e um ``secret_key`` seguro quando o atual é o placeholder, gravando
 tudo no YAML. Consumido pela CLI (``scripts/create_user.py``), pelo
 entrypoint Docker e pelo endpoint de primeiro acesso (``POST /api/auth/setup``).
 
+Com banco configurado (``DATABASE_URL`` ou ``database.url``, F7-07), os usuários
+moram na tabela ``usuarios``: as funções públicas deste módulo leem e gravam lá, e o
+``secret_key`` precisa vir de ``MCRA_SECRET_KEY`` ou do YAML (não é gerado, porque o
+YAML do servidor não persiste).
+
 Nota: o YAML é regravado via PyYAML — comentários do arquivo são perdidos.
 A documentação de cada campo permanece em ``config/settings.yaml.example``.
 
@@ -29,10 +34,12 @@ from pathlib import Path
 from typing import Any
 
 import bcrypt
+import psycopg
 import yaml
 
-from ranking_msc.config.settings import _INSECURE_SECRETS
-from ranking_msc.exceptions import ConfigError
+from ranking_msc.config.settings import _INSECURE_SECRETS, SECRET_KEY_ENV, database_url_from
+from ranking_msc.exceptions import ConfigError, DatabaseError
+from ranking_msc.io.db import connect
 
 logger = logging.getLogger("ranking_msc")
 
@@ -77,8 +84,31 @@ def _write_text_atomic(destino: Path, conteudo: str) -> None:
         tmp.unlink(missing_ok=True)
 
 
+def _read_raw(config_path: Path) -> dict[str, Any]:
+    """YAML cru do config; ausente ou ilegível vira ``{}``."""
+    if not config_path.exists():
+        return {}
+    try:
+        return yaml.safe_load(config_path.read_text(encoding="utf-8")) or {}
+    except yaml.YAMLError:
+        return {}
+
+
+def _db_usernames(db_url: str) -> list[str]:
+    """Usernames gravados na tabela ``usuarios``.
+
+    Raises:
+        ConfigError: se o banco não responder (mesmo contrato das falhas de YAML).
+    """
+    try:
+        with connect(db_url) as conn:
+            return [r[0] for r in conn.execute("select username from usuarios").fetchall()]
+    except (DatabaseError, psycopg.Error) as exc:
+        raise ConfigError("Não foi possível ler os usuários no banco.") from exc
+
+
 def config_has_users(config_path: Path) -> bool:
-    """Indica se o YAML tem ao menos um usuário em ``security.users``.
+    """Indica se o YAML tem ao menos um usuário em ``security.users`` (com banco, a tabela).
 
     Inspeciona o arquivo cru, sem a validação completa de ``load_settings()``:
     estados não provisionados (arquivo ausente, secret configurado mas sem
@@ -86,18 +116,15 @@ def config_has_users(config_path: Path) -> bool:
     fluxo de primeiro acesso de responder. YAML ilegível conta como "sem
     usuários" — o ``provision_user()`` subsequente falha fechado ao parsear.
     """
-    if not config_path.exists():
-        return False
-    try:
-        raw: dict[str, Any] = yaml.safe_load(config_path.read_text(encoding="utf-8")) or {}
-    except yaml.YAMLError:
-        return False
+    raw = _read_raw(config_path)
+    if db_url := database_url_from(raw):
+        return bool(_db_usernames(db_url))
     users = (raw.get("security") or {}).get("users") or []
     return bool(users)
 
 
 def find_username(config_path: Path, email: str) -> str | None:
-    """Acha o ``username`` já gravado que corresponde ao e-mail, sem diferenciar caixa.
+    """Acha o ``username`` já gravado (YAML ou, com banco, a tabela) que corresponde ao e-mail.
 
     O login compara com ``strip().casefold()``, mas o ``provision_user`` compara
     o ``username`` cru; quem cadastra por e-mail (convite) usa esta busca para
@@ -114,18 +141,15 @@ def find_username(config_path: Path, email: str) -> str | None:
     Returns:
         O ``username`` exatamente como está gravado, ou ``None`` se não existir.
     """
-    if not config_path.exists():
-        return None
-    try:
-        raw: dict[str, Any] = yaml.safe_load(config_path.read_text(encoding="utf-8")) or {}
-    except yaml.YAMLError:
-        return None
+    raw = _read_raw(config_path)
+    if db_url := database_url_from(raw):
+        usernames = _db_usernames(db_url)
+    else:
+        usernames = [
+            str(u.get("username", "")) for u in (raw.get("security") or {}).get("users") or []
+        ]
     wanted = email.strip().casefold()
-    for user in (raw.get("security") or {}).get("users") or []:
-        username = str(user.get("username", ""))
-        if username.strip().casefold() == wanted:
-            return username
-    return None
+    return next((u for u in usernames if u.strip().casefold() == wanted), None)
 
 
 def provision_user(
@@ -155,8 +179,58 @@ def provision_user(
         ConfigError: se nem o config nem o example existirem, se o YAML
             existente for inválido, ou se o arquivo seguir bloqueado para gravação.
     """
+    db_url = database_url_from(_read_raw(config_path))
+    if db_url:
+        _provision_user_db(config_path, db_url, username, password)
+        return config_path
     with _SETTINGS_LOCK:
         return _provision_user_locked(config_path, username, password, example_path)
+
+
+def _provision_user_db(config_path: Path, db_url: str, username: str, password: str) -> None:
+    """Grava/atualiza o usuário na tabela ``usuarios``.
+
+    Raises:
+        ConfigError: ``secret_key`` inseguro (não dá para gerar um que persista) ou
+            falha no banco.
+    """
+    security = _read_raw(config_path).get("security") or {}
+    secret = os.environ.get(SECRET_KEY_ENV) or str(security.get("secret_key", ""))
+    if secret in _INSECURE_SECRETS:
+        raise ConfigError(
+            f"Com banco configurado, defina {SECRET_KEY_ENV} (openssl rand -hex 32): "
+            "o secret_key gerado no settings.yaml se perderia no próximo reinício."
+        )
+    hashed = bcrypt.hashpw(password.encode("utf-8"), bcrypt.gensalt()).decode("ascii")
+    try:
+        with connect(db_url) as conn:
+            conn.execute(
+                "insert into usuarios (username, hashed_password) values (%s, %s)"
+                " on conflict (username) do update set hashed_password = excluded.hashed_password",
+                (username, hashed),
+            )
+    except (DatabaseError, psycopg.Error) as exc:
+        raise ConfigError("Não foi possível gravar o usuário no banco.") from exc
+    logger.info("Usuário '%s' gravado no banco.", username)
+
+
+def import_yaml_users(config_path: Path, db_url: str) -> int:
+    """Copia para ``usuarios`` os usuários do YAML que ainda não estão no banco (com o hash).
+
+    Returns:
+        Quantos usuários foram inseridos (0 se já estavam todos lá).
+    """
+    users = (_read_raw(config_path).get("security") or {}).get("users") or []
+    novos = 0
+    with connect(db_url) as conn, conn.transaction():
+        for u in users:
+            cur = conn.execute(
+                "insert into usuarios (username, hashed_password) values (%s, %s)"
+                " on conflict (username) do nothing",
+                (str(u["username"]), str(u["hashed_password"])),
+            )
+            novos += cur.rowcount
+    return novos
 
 
 def _provision_user_locked(

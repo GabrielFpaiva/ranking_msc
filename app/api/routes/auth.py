@@ -19,7 +19,13 @@ from fastapi.security import OAuth2PasswordRequestForm
 from pydantic import BaseModel, Field
 
 from app.api.auth import authenticate_user, create_access_token
-from app.api.deps import PROJECT_ROOT, get_config_path, get_current_user, get_settings
+from app.api.deps import (
+    PROJECT_ROOT,
+    get_config_path,
+    get_current_user,
+    get_settings,
+    reload_settings,
+)
 from ranking_msc.exceptions import ConfigError
 from ranking_msc.services.users import config_has_users, provision_user
 
@@ -133,9 +139,8 @@ def setup(body: SetupIn) -> UserOut:
         body.password,
         example_path=_EXAMPLE_PATH,
     )
-    # get_settings() recarrega sozinho: o cache é keyed pelo mtime do arquivo,
-    # que acabou de mudar. Vale também para usuários criados por
-    # scripts/create_user.py com a API no ar.
+    # Sem banco o cache (keyed pelo mtime do YAML) já recarregaria; com banco, não.
+    reload_settings()
     return UserOut(username=body.username)
 
 
@@ -206,5 +211,6 @@ def change_password(
             status_code=status.HTTP_409_CONFLICT,
             detail="Não foi possível gravar a senha nova. Peça ajuda ao responsável técnico.",
         ) from None
+    reload_settings()
     logger.info("Senha trocada pelo próprio usuário '%s'.", user.username)
     return Response(status_code=status.HTTP_204_NO_CONTENT)

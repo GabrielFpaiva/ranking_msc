@@ -46,6 +46,7 @@ from app.api.deps import (
     get_config_path,
     get_current_user,
     get_invites_config_path,
+    reload_settings,
 )
 from ranking_msc.exceptions import (
     ConfigError,
@@ -439,6 +440,7 @@ def _accept_locked(body: AcceptIn, config: InviteConfig, store: InviteStore) -> 
         provision_user(config_path, username, body.password, example_path=_EXAMPLE_PATH)
     except ConfigError as exc:
         raise _settings_error(config_path, exc) from None
+    reload_settings()
     try:
         store.mark_used(payload.jti)
     except ConfigError as exc:

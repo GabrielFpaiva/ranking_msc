@@ -219,6 +219,28 @@ def _validate_security(security: SecuritySettings) -> None:
         )
 
 
+SECRET_KEY_ENV = "MCRA_SECRET_KEY"
+"""Variável que sobrepõe ``security.secret_key`` (no Render o YAML não persiste)."""
+
+
+def database_url_from(raw: dict[str, Any]) -> str:
+    """URL do banco: ``DATABASE_URL`` do ambiente, senão ``database.url`` do YAML cru."""
+    return os.environ.get("DATABASE_URL") or (raw.get("database") or {}).get("url") or ""
+
+
+def _load_users_from_db(url: str) -> list[UserSettings]:
+    """Lê os usuários da tabela ``usuarios``.
+
+    Raises:
+        DatabaseError: se o banco não responder.
+    """
+    from ranking_msc.io.db import connect  # import local: io depende de config
+
+    with connect(url) as conn:
+        rows = conn.execute("select username, hashed_password from usuarios").fetchall()
+    return [UserSettings(username=u, hashed_password=h) for u, h in rows]
+
+
 def load_settings(path: Path | str | None = None) -> Settings:
     """Carrega e valida configurações do YAML.
 
@@ -252,8 +274,14 @@ def load_settings(path: Path | str | None = None) -> Settings:
     raw_security = dict(raw.get("security", {}))
     users_raw = raw_security.pop("users", [])
     security = _parse_section(raw_security, SecuritySettings, "security")
-    users = _parse_users(users_raw)
-    security = dataclasses.replace(security, users=users)
+    database_url = database_url_from(raw)
+    # Com banco, os usuários moram na tabela `usuarios` (F7-07), não no YAML.
+    users = _load_users_from_db(database_url) if database_url else _parse_users(users_raw)
+    security = dataclasses.replace(
+        security,
+        users=users,
+        secret_key=os.environ.get(SECRET_KEY_ENV) or security.secret_key,
+    )
 
     _validate_security(security)
 
@@ -263,7 +291,5 @@ def load_settings(path: Path | str | None = None) -> Settings:
         rules=_parse_section(raw.get("rules", {}), RulesSettings, "rules"),
         security=security,
         siconfi=_parse_section(raw.get("siconfi", {}), SiconfiSettings, "siconfi"),
-        database=DatabaseSettings(
-            url=os.environ.get("DATABASE_URL") or (raw.get("database") or {}).get("url") or "",
-        ),
+        database=DatabaseSettings(url=database_url),
     )

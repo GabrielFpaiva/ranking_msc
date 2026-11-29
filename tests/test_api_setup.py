@@ -225,3 +225,27 @@ class TestSetup:
 
         raw = yaml.safe_load(fresh_config.read_text(encoding="utf-8"))
         assert raw["security"]["secret_key"] != "change-me-in-production"
+
+
+def test_setup_com_banco_grava_na_tabela_e_login_funciona_na_hora(
+    pg_url: str,
+    fresh_config: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Com banco o YAML não muda: o setup precisa invalidar o cache para o login enxergar."""
+    monkeypatch.setenv("DATABASE_URL", pg_url)
+    monkeypatch.setenv("MCRA_SECRET_KEY", "c" * 64)
+    antes = fresh_config.read_text(encoding="utf-8")
+    client = TestClient(app)
+    assert client.get("/api/auth/setup-status").json() == {"needs_setup": True}
+
+    created = client.post(
+        "/api/auth/setup", json={"username": "admin", "password": "senha-forte-123"}
+    )
+    assert created.status_code == 201, created.text
+    token = client.post(
+        "/api/auth/token", data={"username": "admin", "password": "senha-forte-123"}
+    )
+    assert token.status_code == 200, token.text
+    assert client.get("/api/auth/setup-status").json() == {"needs_setup": False}
+    assert fresh_config.read_text(encoding="utf-8") == antes

@@ -70,6 +70,8 @@ def test_load_settings_database_url_env_tem_precedencia(monkeypatch: pytest.Monk
     monkeypatch.delenv("DATABASE_URL", raising=False)
     assert load_settings().database.url == ""
     monkeypatch.setenv("DATABASE_URL", "postgresql://u:p@h/db")
+    # Com banco, os usuários vêm da tabela; aqui só interessa a URL.
+    monkeypatch.setattr("ranking_msc.config.settings._load_users_from_db", lambda url: [])
     assert load_settings().database.url == "postgresql://u:p@h/db"
 
 

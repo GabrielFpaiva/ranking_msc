@@ -78,6 +78,15 @@ def get_settings() -> Settings:
     return _load_settings_cached(str(config_path), mtime_ns)
 
 
+def reload_settings() -> None:
+    """Descarta o cache de settings depois de gravar usuário.
+
+    Com banco o ``settings.yaml`` não muda, então o cache por mtime não perceberia
+    o usuário novo ou a senha trocada.
+    """
+    _load_settings_cached.cache_clear()
+
+
 @lru_cache(maxsize=1)
 def get_logger() -> logging.Logger:
     """Configura e retorna o logger padrão do ranking_msc."""
