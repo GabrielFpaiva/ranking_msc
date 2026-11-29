@@ -14,6 +14,7 @@ import type {
   LogPage,
   PendenciasPage,
   Previa,
+  RegistroEnvio,
   Recommendations,
   Rule,
   RuleDetail,
@@ -254,6 +255,9 @@ export const api = {
     if (res.status === 404) return null;
     return jsonOrThrow<Previa>(res);
   },
+
+  envios: (siconfi: string, limite = 20): Promise<RegistroEnvio[]> =>
+    fetchAuth(`${BASE}/envios${qs({ siconfi, limite })}`).then((r) => jsonOrThrow<RegistroEnvio[]>(r)),
 
   deletePrevia: async (siconfi: string, competencia: string): Promise<void> => {
     const res = await fetchAuth(`${BASE}/previa${qs({ siconfi, competencia })}`, { method: 'DELETE' });

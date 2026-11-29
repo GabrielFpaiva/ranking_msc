@@ -54,6 +54,15 @@ export interface Previa {
   enviado_em: string | null;
 }
 
+/** Linha do histórico de envios do ente (F7-11). */
+export interface RegistroEnvio {
+  competencia: string;
+  origem: 'previa' | 'homologada';
+  acao: 'envio' | 'substituicao' | 'exclusao' | 'busca';
+  usuario: string | null;
+  em: string;
+}
+
 export interface RunSummary {
   execucao_id: string;
   siconfi: string;

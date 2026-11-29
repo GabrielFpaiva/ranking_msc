@@ -203,3 +203,22 @@ class TestPreviaDoMes:
         assert client.delete("/api/previa", params=params).status_code == 404
         assert client.get("/api/competencias").json() == []
         assert self._enviar(client).status_code == 200  # apagada não pede confirmação
+
+
+def test_historico_de_envios_registra_envio_substituicao_e_exclusao(
+    isolated_dirs: tuple[Path, Path],
+) -> None:
+    """GET /api/envios lista as três ações do mês, mais recente primeiro."""
+    client = TestClient(app)
+    csv = {"file": ("msc.csv", _build_msc_csv_bytes(), "text/csv")}
+    assert client.get("/api/envios", params={"siconfi": "2507507EX"}).json() == []
+    assert client.post("/api/run", files=csv).status_code == 200
+    csv = {"file": ("msc.csv", _build_msc_csv_bytes(), "text/csv")}
+    assert client.post("/api/run", files=csv, data={"substituir": "true"}).status_code == 200
+    params = {"siconfi": "2507507EX", "competencia": "2025-11"}
+    assert client.delete("/api/previa", params=params).status_code == 204
+
+    envios = client.get("/api/envios", params={"siconfi": "2507507EX"}).json()
+    assert [e["acao"] for e in envios] == ["exclusao", "substituicao", "envio"]
+    assert {e["usuario"] for e in envios} == {"test-user"}
+    assert all(e["competencia"] == "2025-11" and e["origem"] == "previa" for e in envios)
