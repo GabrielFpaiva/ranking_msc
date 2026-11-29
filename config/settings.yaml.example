@@ -102,6 +102,9 @@ rules:
 
 security:
   # JWT — gere a chave com: openssl rand -hex 32
+  # A variável de ambiente MCRA_SECRET_KEY tem precedência (obrigatória com banco:
+  # no servidor o settings.yaml não persiste). Com banco, os usuários ficam na
+  # tabela `usuarios`, não na lista abaixo.
   secret_key: "change-me-in-production"
   algorithm: "HS256"
   access_token_expire_minutes: 480    # 8 horas
