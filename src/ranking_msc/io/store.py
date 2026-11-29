@@ -137,6 +137,13 @@ def make_store(settings: Settings, snapshots_dir: str | Path) -> SnapshotStore:
 # ---------------------------------------------------------------------------
 
 
+def _acao_gravacao(ref: MatrizRef, existia: bool) -> str:
+    """Ação do histórico ao gravar a matriz: homologada é sempre ``busca`` no Siconfi."""
+    if ref.origem == "homologada":
+        return "busca"
+    return "substituicao" if existia else "envio"
+
+
 class ParquetStore:
     """Snapshots em ``<raiz>/<siconfi>/<competencia>/`` (prévia) e
     ``<raiz>/<siconfi>/homologada/<competencia>/`` (homologada)."""
@@ -162,7 +169,7 @@ class ParquetStore:
         (self._dir(ref) / ref.competencia / "envio.json").write_text(
             json.dumps(envio), encoding="utf-8"
         )
-        self._registrar(ref, "substituicao" if existia else "envio", usuario)
+        self._registrar(ref, _acao_gravacao(ref, existia), usuario)
 
     def load_envio(self, ref: MatrizRef) -> EnvioInfo | None:
         """Lê o envio.json; matriz sem ele (gravada antes da F7-10) vem com campos None."""
@@ -287,7 +294,7 @@ class PostgresStore:
                 "delete from matrizes where siconfi = %s and competencia = %s and origem = %s",
                 (ref.siconfi, ref.competencia, ref.origem),
             ).rowcount
-            self._registrar(conn, ref, "substituicao" if apagada else "envio", usuario)
+            self._registrar(conn, ref, _acao_gravacao(ref, bool(apagada)), usuario)
             row = conn.execute(
                 "insert into matrizes (siconfi, competencia, origem, enviado_por)"
                 " values (%s, %s, %s, %s) returning id",

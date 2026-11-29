@@ -9,6 +9,7 @@ diretórios isolados, evitando colisão com data/snapshots reais.
 
 from __future__ import annotations
 
+import io
 from collections.abc import Iterator
 from pathlib import Path
 
@@ -222,3 +223,51 @@ def test_historico_de_envios_registra_envio_substituicao_e_exclusao(
     assert [e["acao"] for e in envios] == ["exclusao", "substituicao", "envio"]
     assert {e["usuario"] for e in envios} == {"test-user"}
     assert all(e["competencia"] == "2025-11" and e["origem"] == "previa" for e in envios)
+
+
+def test_homologada_busca_roda_regras_e_guarda_separada_da_previa(
+    isolated_dirs: tuple[Path, Path], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """POST /api/homologada roda o motor na origem homologada; GET mostra quem buscou."""
+    from app.api.routes import homologada as homologada_module
+
+    from ranking_msc.io.reader_msc import read_msc_csv
+
+    raw = read_msc_csv(io.BytesIO(_build_msc_csv_bytes()))
+    monkeypatch.setattr(homologada_module, "buscar_msc_homologada", lambda *a, **k: raw)
+    monkeypatch.setattr(homologada_module, "absolute_snapshots_dir", lambda: isolated_dirs[0])
+    monkeypatch.setattr(homologada_module, "absolute_reports_dir", lambda: isolated_dirs[1])
+    client = TestClient(app)
+    params = {"siconfi": "2507507EX", "competencia": "2025-11"}
+    assert client.get("/api/homologada", params=params).status_code == 404
+
+    resposta = client.post("/api/homologada", params=params)
+    assert resposta.status_code == 200, resposta.text
+    assert resposta.json()["competencia"] == "2025-11"
+
+    assert client.get("/api/homologada", params=params).json()["enviado_por"] == "test-user"
+    assert client.get("/api/previa", params=params).status_code == 404  # prévia intacta
+    assert client.get("/api/competencias").json() == []  # lista de prévias não mistura
+    envios = client.get("/api/envios", params={"siconfi": "2507507EX"}).json()
+    assert [(e["acao"], e["origem"]) for e in envios] == [("busca", "homologada")]
+    snap = isolated_dirs[0] / "2507507EX" / "homologada" / "2025-11" / "resultado_regras.parquet"
+    assert snap.exists()
+
+
+def test_homologada_nao_entregue_retorna_404(
+    isolated_dirs: tuple[Path, Path], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Siconfi sem a matriz do mês → 404 com a mensagem."""
+    from app.api.routes import homologada as homologada_module
+
+    from ranking_msc.siconfi.msc import MatrizNaoEntregueError
+
+    def falha(*_a: object, **_k: object) -> None:
+        raise MatrizNaoEntregueError("ainda não tem matriz homologada de 2026-10")
+
+    monkeypatch.setattr(homologada_module, "buscar_msc_homologada", falha)
+    resposta = TestClient(app).post(
+        "/api/homologada", params={"siconfi": "2507507EX", "competencia": "2026-10"}
+    )
+    assert resposta.status_code == 404
+    assert "2026-10" in resposta.json()["detail"]

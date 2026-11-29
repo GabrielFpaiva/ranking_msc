@@ -132,6 +132,15 @@ nenhum valor diferente. Notas para a F7-12:
   senão regras de leiaute (R033, R082) acusam erro que a matriz homologada não tem.
 - ~40–50 s por matriz: buscar em segundo plano e mostrar a data da busca (cache).
 
+**Feito na F7-12 (29/11/2026):** `ranking_msc.siconfi.msc` busca as 24 fatias em paralelo
+(~10 s), ordena por `entrada_msc` (posição da linha no arquivo entregue) e posiciona as ICs
+pelo **Conjunto de IC** oficial da conta (`id_ic` do `ref/pcasp.csv`, aba "Conjunto de IC" do
+Anexo II da Portaria STN 642: 4 = PO FP FR CO, 7 = PO FS FR CO ND, 9 = PO FS FR CO ND AI…),
+deixando o slot vazio quando a IC não veio. O CSV montado passa pelo `read_msc_csv`. Conferido:
+DataFrame idêntico ao CSV homologado de 12/2025 e 13/2025 (`MCRA_LIVE_SICONFI=1 pytest
+tests/test_siconfi_msc.py`). `POST /api/homologada` roda as regras com `origem=homologada`;
+`GET` mostra quem buscou e quando; a busca entra em `registros_envio` como `busca`.
+
 ### 7.3 Dispensar pendência
 - Chave: **regra + conta**. Vale para sempre, em todos os meses, prévia e homologada.
 - Motivo obrigatório; grava quem e quando. Qualquer usuário pode dispensar.
