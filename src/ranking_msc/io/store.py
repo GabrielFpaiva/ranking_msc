@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import json
 import re
+import shutil
 from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
@@ -71,11 +72,25 @@ class ExecucaoRegistro:
     dimensoes: dict[str, Any] = field(default_factory=dict)
 
 
+@dataclass(frozen=True)
+class EnvioInfo:
+    """Quem enviou a matriz e quando (``None`` em dados antigos, sem esse registro)."""
+
+    enviado_por: str | None
+    enviado_em: datetime | None
+
+
 class SnapshotStore(Protocol):
     """Contrato de leitura e gravação de matrizes e resultados."""
 
     def save_msc(self, ref: MatrizRef, df: pd.DataFrame, *, usuario: str) -> None:
-        """Grava (ou substitui) a matriz normalizada."""
+        """Grava (ou substitui) a matriz normalizada, registrando quem enviou."""
+
+    def load_envio(self, ref: MatrizRef) -> EnvioInfo | None:
+        """Quem enviou a matriz do endereço, ou None se ela não existe."""
+
+    def delete_msc(self, ref: MatrizRef, *, usuario: str) -> bool:
+        """Apaga a matriz e o que depende dela. False se não existia."""
 
     def load_msc(self, ref: MatrizRef) -> pd.DataFrame:
         """Lê a matriz normalizada. Levanta SnapshotNotFoundError se não existir."""
@@ -125,8 +140,31 @@ class ParquetStore:
         return self._dir_origem(ref.siconfi, ref.origem)
 
     def save_msc(self, ref: MatrizRef, df: pd.DataFrame, *, usuario: str) -> None:
-        """Grava o msc_normalizado.parquet."""
+        """Grava o msc_normalizado.parquet e o envio.json (quem e quando)."""
         write_snapshot_atomic(df, ref.competencia, base_dir=self._dir(ref), label="msc_normalizado")
+        envio = {"enviado_por": usuario, "enviado_em": datetime.now().astimezone().isoformat()}
+        (self._dir(ref) / ref.competencia / "envio.json").write_text(
+            json.dumps(envio), encoding="utf-8"
+        )
+
+    def load_envio(self, ref: MatrizRef) -> EnvioInfo | None:
+        """Lê o envio.json; matriz sem ele (gravada antes da F7-10) vem com campos None."""
+        comp_dir = self._dir(ref) / ref.competencia
+        if not (comp_dir / "msc_normalizado.parquet").exists():
+            return None
+        path = comp_dir / "envio.json"
+        if not path.exists():
+            return EnvioInfo(None, None)
+        raw = json.loads(path.read_text(encoding="utf-8"))
+        return EnvioInfo(raw.get("enviado_por"), datetime.fromisoformat(raw["enviado_em"]))
+
+    def delete_msc(self, ref: MatrizRef, *, usuario: str) -> bool:
+        """Apaga a pasta da competência (matriz, resultado e envio)."""
+        comp_dir = self._dir(ref) / ref.competencia
+        if not comp_dir.is_dir():
+            return False
+        shutil.rmtree(comp_dir)
+        return True
 
     def load_msc(self, ref: MatrizRef) -> pd.DataFrame:
         """Lê o msc_normalizado.parquet."""
@@ -204,10 +242,11 @@ class PostgresStore:
             raise SnapshotError(f"Competência inválida: {ref.competencia!r}.")
         colunas = [c.lstrip("_") for c in _LINHA_COLUMNS]
         with connect(self._url) as conn, conn.transaction():
-            conn.execute(
+            apagada = conn.execute(
                 "delete from matrizes where siconfi = %s and competencia = %s and origem = %s",
                 (ref.siconfi, ref.competencia, ref.origem),
-            )
+            ).rowcount
+            self._registrar(conn, ref, "substituicao" if apagada else "envio", usuario)
             row = conn.execute(
                 "insert into matrizes (siconfi, competencia, origem, enviado_por)"
                 " values (%s, %s, %s, %s) returning id",
@@ -218,6 +257,36 @@ class PostgresStore:
             with conn.cursor().copy(sql) as copy:  # type: ignore[arg-type]
                 for i, linha in enumerate(_sem_nan(df, _LINHA_COLUMNS)):
                     copy.write_row((row[0], i, *linha))
+
+    @staticmethod
+    def _registrar(conn: Any, ref: MatrizRef, acao: str, usuario: str) -> None:
+        """Acrescenta uma linha em registros_envio (sobrevive à matriz apagada)."""
+        conn.execute(
+            "insert into registros_envio (siconfi, competencia, origem, acao, usuario)"
+            " values (%s, %s, %s, %s, %s)",
+            (ref.siconfi, ref.competencia, ref.origem, acao, usuario),
+        )
+
+    def load_envio(self, ref: MatrizRef) -> EnvioInfo | None:
+        """``enviado_por``/``enviado_em`` da tabela matrizes."""
+        with connect(self._url) as conn:
+            row = conn.execute(
+                "select enviado_por, enviado_em from matrizes"
+                " where siconfi = %s and competencia = %s and origem = %s",
+                (ref.siconfi, ref.competencia, ref.origem),
+            ).fetchone()
+        return EnvioInfo(row[0], row[1]) if row else None
+
+    def delete_msc(self, ref: MatrizRef, *, usuario: str) -> bool:
+        """Apaga a matriz (cascade: linhas, execuções, pendências) e registra a exclusão."""
+        with connect(self._url) as conn, conn.transaction():
+            apagada = conn.execute(
+                "delete from matrizes where siconfi = %s and competencia = %s and origem = %s",
+                (ref.siconfi, ref.competencia, ref.origem),
+            ).rowcount
+            if apagada:
+                self._registrar(conn, ref, "exclusao", usuario)
+        return bool(apagada)
 
     def load_msc(self, ref: MatrizRef) -> pd.DataFrame:
         """Lê a matriz na ordem em que foi gravada, com as colunas do msc_normalizado."""

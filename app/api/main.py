@@ -32,6 +32,7 @@ from app.api.routes import invites as invites_routes
 from app.api.routes import log as log_routes
 from app.api.routes import passivos as passivos_routes
 from app.api.routes import pendencias as pendencias_routes
+from app.api.routes import previas as previas_routes
 from app.api.routes import recommendations as recommendations_routes
 from app.api.routes import rules as rules_routes
 from app.api.routes import run as run_routes
@@ -132,6 +133,7 @@ app.include_router(auth_routes.router)
 app.include_router(invites_routes.public_router)
 app.include_router(invites_routes.router)
 app.include_router(run_routes.router)
+app.include_router(previas_routes.router)
 app.include_router(competencias_routes.router)
 app.include_router(score_routes.router)
 app.include_router(summary_routes.router)

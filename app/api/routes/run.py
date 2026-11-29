@@ -13,7 +13,7 @@ import logging
 import re
 from pathlib import Path
 
-from fastapi import APIRouter, Depends, File, HTTPException, UploadFile, status
+from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile, status
 
 from app.api.deps import (
     absolute_reports_dir,
@@ -37,6 +37,7 @@ from ranking_msc.engine.locks import (
 )
 from ranking_msc.exceptions import ConfigError, InputFormatError, ReportError, SnapshotError
 from ranking_msc.io.reader_msc import read_msc_csv
+from ranking_msc.io.store import MatrizRef
 from ranking_msc.outputs.aggregations import top_violated_rules
 from ranking_msc.services.pipeline import run_full_pipeline
 
@@ -56,9 +57,17 @@ logger = logging.getLogger("ranking_msc")
 )
 async def run_pipeline(
     file: UploadFile = File(..., description="CSV MSC"),  # noqa: B008
+    ano: int | None = Form(None, ge=2000, le=2100, description="Ano escolhido na tela"),  # noqa: B008
+    mes: int | None = Form(None, ge=1, le=13, description="Mês escolhido (13 = encerramento)"),  # noqa: B008
+    substituir: bool = Form(False, description="Confirma a troca da prévia já enviada"),  # noqa: B008
     current_user: str = Depends(get_current_user),  # noqa: B008
 ) -> RunSummaryOut:
-    """Run the engine over the uploaded CSV and return an execution summary."""
+    """Roda o motor sobre o CSV enviado (a prévia do mês) e devolve o resumo.
+
+    Com ``ano`` e ``mes``, recusa (400) o CSV de outra competência. Se já há prévia do
+    mês e ``substituir`` não veio, responde 409 com ``codigo="previa_existente"`` e
+    quem/quando enviou, para a tela pedir confirmação e reenviar.
+    """
 
     raw_bytes = await file.read()
     if not raw_bytes:
@@ -84,6 +93,17 @@ async def run_pipeline(
             detail=f"Identificador siconfi invalido: {raw.siconfi}",
         )
 
+    if ano is not None and mes is not None:
+        escolhida = f"{ano:04d}-{mes:02d}"
+        if escolhida != raw.competencia:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail=(
+                    f"O CSV é da competência {raw.competencia}, mas foi escolhido "
+                    f"{escolhida}. Confira o arquivo ou o mês."
+                ),
+            )
+
     lock = _acquire_run_lock(
         snapshots_dir=snapshots_dir,
         siconfi=raw.siconfi,
@@ -91,6 +111,17 @@ async def run_pipeline(
         current_user=current_user,
     )
     try:
+        envio = get_store().load_envio(MatrizRef(raw.siconfi, raw.competencia))
+        if envio is not None and not substituir:
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail={
+                    "codigo": "previa_existente",
+                    "competencia": raw.competencia,
+                    "enviado_por": envio.enviado_por,
+                    "enviado_em": envio.enviado_em.isoformat() if envio.enviado_em else None,
+                },
+            )
         try:
             run = run_full_pipeline(
                 raw,
