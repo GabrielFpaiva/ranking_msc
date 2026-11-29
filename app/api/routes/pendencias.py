@@ -10,9 +10,10 @@ from __future__ import annotations
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 
-from app.api.deps import get_current_user, get_store
-from app.api.schemas import PendenciaOut, PendenciasPageOut
+from app.api.deps import get_current_user, get_settings, get_store
+from app.api.schemas import PendenciaOut, PendenciasPageOut, VerificacaoOficialOut
 from ranking_msc.exceptions import SnapshotNotFoundError
+from ranking_msc.io.ref_loader import load_verificacoes_por_regra
 from ranking_msc.io.store import MatrizRef
 from ranking_msc.outputs.aggregations import filter_pendencias
 from ranking_msc.services.dispensadas import mascara_dispensadas
@@ -66,6 +67,7 @@ def list_pendencias(
     )
     if ocultar_dispensadas:
         filtered = filtered[~filtered["_dispensada"]]
+    oficiais = load_verificacoes_por_regra(get_settings().paths.ref_dir)
     total = int(len(filtered))
     page = filtered.iloc[offset : offset + limit]
 
@@ -81,6 +83,10 @@ def list_pendencias(
             valor_encontrado=_optional_str(row.get("valor_encontrado")),
             competencia=str(row.get("competencia", competencia)),
             dispensada=bool(row["_dispensada"]),
+            verificacoes_oficiais=[
+                VerificacaoOficialOut(codigo=c, dimensao=d)
+                for c, d in oficiais.get(str(row.get("regra_id", "")), [])
+            ],
         )
         for _, row in page.iterrows()
     ]

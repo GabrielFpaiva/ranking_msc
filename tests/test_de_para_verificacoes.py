@@ -47,3 +47,15 @@ def test_de_para_regras_citadas_estao_registradas() -> None:
             assert regra in RULE_REGISTRY, f"{linha['codigo']} cita {regra} inexistente"
         if not regras:
             assert linha["cobertura"] in {"nenhuma", "nao_se_aplica"}, linha["codigo"]
+
+
+def test_load_verificacoes_por_regra_mapeia_codigo_e_dimensao_d1_a_d4() -> None:
+    """R054 → D1_00020 (DI vira D1); regra com vários códigos traz todos; sem código fica fora."""
+    from ranking_msc.io.ref_loader import load_verificacoes_por_regra
+
+    mapa = load_verificacoes_por_regra(REF)
+    assert mapa["R054"] == [("D1_00020", "D1")]
+    assert len(mapa["R032"]) == 3
+    assert {d for itens in mapa.values() for _, d in itens} <= {"D1", "D2", "D3", "D4"}
+    assert all(c.startswith(d) for itens in mapa.values() for c, d in itens)
+    assert "R082" not in mapa or mapa["R082"]

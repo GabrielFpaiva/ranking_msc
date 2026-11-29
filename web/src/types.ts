@@ -101,6 +101,8 @@ export interface Pendencia {
   valor_encontrado: string | null;
   competencia: string;
   dispensada: boolean;
+  /** Verificações do Ranking Siconfi que a regra cobre (ex.: D1_00020, dimensão D1). */
+  verificacoes_oficiais: { codigo: string; dimensao: string }[];
 }
 
 export interface PendenciasPage {

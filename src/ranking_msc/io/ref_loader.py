@@ -454,6 +454,34 @@ def clear_all_caches() -> None:
 # ---------------------------------------------------------------------------
 
 
+_DE_PARA_FILE_NAME = "de_para_verificacoes.csv"
+_DIMENSAO_OFICIAL = {"DI": "D1", "DII": "D2", "DIII": "D3", "DIV": "D4"}
+_CACHE_DE_PARA: dict[Path, dict[str, list[tuple[str, str]]]] = {}
+
+
+def load_verificacoes_por_regra(ref_dir: str | Path = "ref") -> dict[str, list[tuple[str, str]]]:
+    """Mapa regra → verificações oficiais ``(codigo, dimensão D1–D4)`` do Ranking (F7-02).
+
+    Lê ``de_para_verificacoes.csv`` (coluna ``regras`` separada por ``;``). Regras sem
+    verificação oficial ficam fora do mapa.
+
+    Raises:
+        ConfigError: se o arquivo estiver ausente/inválido.
+    """
+    path = _resolve_reference_path(ref_dir, _DE_PARA_FILE_NAME)
+    if path not in _CACHE_DE_PARA:
+        df = _read_reference_csv(path, required_columns=["codigo", "dimensao", "regras"])
+        mapa: dict[str, list[tuple[str, str]]] = {}
+        for codigo, dimensao, regras in df[["codigo", "dimensao", "regras"]].itertuples(
+            index=False
+        ):
+            dim = _DIMENSAO_OFICIAL.get(dimensao.strip(), dimensao.strip())
+            for regra in filter(None, (r.strip() for r in regras.split(";"))):
+                mapa.setdefault(regra, []).append((codigo.strip(), dim))
+        _CACHE_DE_PARA[path] = mapa
+    return {k: list(v) for k, v in _CACHE_DE_PARA[path].items()}
+
+
 def _resolve_reference_path(ref_dir: str | Path, file_name: str) -> Path:
     """Resolve caminho absoluto do arquivo de referência."""
     return Path(ref_dir).expanduser().resolve() / file_name

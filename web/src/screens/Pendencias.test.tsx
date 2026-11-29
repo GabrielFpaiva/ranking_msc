@@ -43,6 +43,7 @@ const PAGE: PendenciasPage = {
       valor_encontrado: '90,00',
       competencia: '2025-11',
       dispensada: false,
+      verificacoes_oficiais: [],
     },
     {
       regra_id: 'R054',
@@ -55,6 +56,7 @@ const PAGE: PendenciasPage = {
       valor_encontrado: '40,00',
       competencia: '2025-11',
       dispensada: true,
+      verificacoes_oficiais: [{ codigo: 'D1_00020', dimensao: 'D1' }],
     },
   ],
 };
@@ -88,6 +90,11 @@ describe('Pendencias — carregamento', () => {
         dimensao: undefined,
       }),
     );
+  });
+
+  it('mostra o código e a dimensão oficiais da verificação ao lado da regra', async () => {
+    renderPendencias();
+    expect(await screen.findByText('D1_00020 · D1')).toBeTruthy();
   });
 
   it('erro da API exibe alerta com mensagem amigável', async () => {

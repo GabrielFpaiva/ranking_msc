@@ -299,6 +299,16 @@ export function Pendencias() {
                             {p.regra_id}
                           </span>
                           <DimTag name={p.dimensao} />
+                          {p.verificacoes_oficiais.map((v) => (
+                            <span
+                              key={v.codigo}
+                              className="mono samid-muted"
+                              style={{ fontSize: 11 }}
+                              title={`Verificação oficial do Ranking, dimensão ${v.dimensao}`}
+                            >
+                              {v.codigo} · {v.dimensao}
+                            </span>
+                          ))}
                         </div>
                       </td>
                       <td>
