@@ -36,10 +36,10 @@ from ranking_msc.engine.locks import (
     release_execution_lock,
 )
 from ranking_msc.exceptions import ConfigError, InputFormatError, ReportError, SnapshotError
-from ranking_msc.io.reader_msc import read_msc_csv
+from ranking_msc.io.reader_msc import RawMSC, read_msc_csv
 from ranking_msc.io.store import MatrizRef
 from ranking_msc.outputs.aggregations import top_violated_rules
-from ranking_msc.services.pipeline import run_full_pipeline
+from ranking_msc.services.pipeline import PipelineRunResult, run_full_pipeline
 
 router = APIRouter(
     prefix="/api",
@@ -153,54 +153,59 @@ async def run_pipeline(
                 detail=f"Erro no motor: {exc}",
             ) from exc
 
-        ctx = run.context
-        result = run.engine_result
-        score_result = run.score_result
-
-        top = top_violated_rules(result.pendencias, limit=8)
-
-        return RunSummaryOut(
-            execucao_id=ctx.execucao_id,
-            siconfi=raw.siconfi,
-            competencia=raw.competencia,
-            status=result.status,  # type: ignore[arg-type]
-            regras_executadas=result.regras_executadas,
-            regras_com_erro=result.regras_com_erro,
-            total_pendencias=result.total_pendencias,
-            score=ScoreOut(
-                pontuacao=score_result.pontuacao,
-                banda=score_result.banda,  # type: ignore[arg-type]
-                dimensions={
-                    k: DimensionScoreOut(
-                        dimension=v.dimension,
-                        score=v.score,
-                        weight_normalized=v.weight_normalized,
-                        rules_total=v.rules_total,
-                        rules_passed=v.rules_passed,
-                        rules_failed_alerta=v.rules_failed_alerta,
-                        rules_failed_erro=v.rules_failed_erro,
-                    )
-                    for k, v in score_result.dimensions.items()
-                },
-                regras_executadas=score_result.regras_executadas,
-                regras_falhas_erro=score_result.regras_falhas_erro,
-                regras_falhas_alerta=score_result.regras_falhas_alerta,
-            ),
-            top_regras=[
-                TopRuleOut(
-                    regra_id=r.regra_id,
-                    regra_nome=r.regra_nome,
-                    dimensao=r.dimensao,
-                    severidade_max=r.severidade_max,  # type: ignore[arg-type]
-                    pendencias=r.pendencias,
-                )
-                for r in top
-            ],
-            inicio=ctx.inicio.isoformat(),
-            fim=result.fim.isoformat(),
-        )
+        return build_run_summary(raw, run)
     finally:
         release_execution_lock(lock)
+
+
+def build_run_summary(raw: RawMSC, run: PipelineRunResult) -> RunSummaryOut:
+    """Resumo da execução para o frontend (usado pelo upload e pela busca no Siconfi)."""
+    ctx = run.context
+    result = run.engine_result
+    score_result = run.score_result
+
+    top = top_violated_rules(result.pendencias, limit=8)
+
+    return RunSummaryOut(
+        execucao_id=ctx.execucao_id,
+        siconfi=raw.siconfi,
+        competencia=raw.competencia,
+        status=result.status,  # type: ignore[arg-type]
+        regras_executadas=result.regras_executadas,
+        regras_com_erro=result.regras_com_erro,
+        total_pendencias=result.total_pendencias,
+        score=ScoreOut(
+            pontuacao=score_result.pontuacao,
+            banda=score_result.banda,  # type: ignore[arg-type]
+            dimensions={
+                k: DimensionScoreOut(
+                    dimension=v.dimension,
+                    score=v.score,
+                    weight_normalized=v.weight_normalized,
+                    rules_total=v.rules_total,
+                    rules_passed=v.rules_passed,
+                    rules_failed_alerta=v.rules_failed_alerta,
+                    rules_failed_erro=v.rules_failed_erro,
+                )
+                for k, v in score_result.dimensions.items()
+            },
+            regras_executadas=score_result.regras_executadas,
+            regras_falhas_erro=score_result.regras_falhas_erro,
+            regras_falhas_alerta=score_result.regras_falhas_alerta,
+        ),
+        top_regras=[
+            TopRuleOut(
+                regra_id=r.regra_id,
+                regra_nome=r.regra_nome,
+                dimensao=r.dimensao,
+                severidade_max=r.severidade_max,  # type: ignore[arg-type]
+                pendencias=r.pendencias,
+            )
+            for r in top
+        ],
+        inicio=ctx.inicio.isoformat(),
+        fim=result.fim.isoformat(),
+    )
 
 
 def _acquire_run_lock(

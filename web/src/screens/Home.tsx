@@ -47,6 +47,10 @@ export function Home() {
   const [apagando, setApagando] = useState(false);
   const [envios, setEnvios] = useState<RegistroEnvio[]>([]);
   const [exclusoes, setExclusoes] = useState(0);
+  const [homologada, setHomologada] = useState<Previa | null>(null);
+  const [buscaRun, setBuscaRun] = useState<RunSummary | null>(null);
+  const [buscando, setBuscando] = useState(false);
+  const [buscaErro, setBuscaErro] = useState<string | null>(null);
   const { openRule } = useDrawer();
   const navigate = useNavigate();
   const [history, setHistory] = useState<ScoreHistory | null>(null);
@@ -96,6 +100,27 @@ export function Home() {
       cancelled = true;
     };
   }, [siconfi, competencia, run?.execucao_id]);
+
+  useEffect(() => {
+    setBuscaRun(null);
+    setBuscaErro(null);
+    if (!siconfi || !competencia) {
+      setHomologada(null);
+      return;
+    }
+    let cancelled = false;
+    api
+      .homologada(siconfi, competencia)
+      .then((data) => {
+        if (!cancelled) setHomologada(data);
+      })
+      .catch(() => {
+        if (!cancelled) setHomologada(null);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [siconfi, competencia]);
 
   useEffect(() => {
     if (!siconfi) {
@@ -157,6 +182,28 @@ export function Home() {
     }
     setRun(summary);
     setLastRun(summary);
+  }
+
+  async function buscarHomologada(): Promise<void> {
+    if (!siconfi || !competencia || buscando) return;
+    setBuscando(true);
+    setBuscaErro(null);
+    try {
+      const resumo = await api.buscarHomologada(siconfi, competencia);
+      setBuscaRun(resumo);
+      setHomologada(await api.homologada(siconfi, competencia));
+      setExclusoes((n) => n + 1); // recarrega o histórico (a busca entra nele)
+    } catch (err) {
+      setBuscaErro(
+        err instanceof ApiError && (err.status === 404 || err.status === 502)
+          ? err.detail
+          : err instanceof ApiError
+            ? err.userMessage
+            : 'Não foi possível buscar no SICONFI.',
+      );
+    } finally {
+      setBuscando(false);
+    }
   }
 
   async function apagarPrevia(): Promise<void> {
@@ -229,6 +276,33 @@ export function Home() {
               >
                 {apagando ? 'Apagando...' : 'Apagar prévia'}
               </button>
+            </div>
+          )}
+          {siconfi && competencia && (
+            <div className="samid-muted" style={{ marginTop: 12 }}>
+              Homologada (SICONFI) de {mesAno(competencia)}:{' '}
+              {homologada
+                ? `buscada por ${homologada.enviado_por ?? '—'} em ${quando(homologada.enviado_em)}.`
+                : 'ainda não buscada.'}{' '}
+              <button
+                type="button"
+                className="samid-btn samid-btn-ghost"
+                onClick={() => void buscarHomologada()}
+                disabled={buscando}
+              >
+                {buscando ? 'Buscando no SICONFI...' : homologada ? 'Buscar de novo' : 'Buscar no SICONFI'}
+              </button>
+              {buscaRun && (
+                <div style={{ marginTop: 4 }}>
+                  Score {buscaRun.score.pontuacao.toFixed(1)} ({buscaRun.score.banda}) ·{' '}
+                  {buscaRun.total_pendencias.toLocaleString('pt-BR')} pendência(s) na homologada.
+                </div>
+              )}
+              {buscaErro && (
+                <div className="samid-pill samid-pill-erro" role="alert" style={{ marginTop: 4 }}>
+                  {buscaErro}
+                </div>
+              )}
             </div>
           )}
           {run && run.competencia === competencia && (

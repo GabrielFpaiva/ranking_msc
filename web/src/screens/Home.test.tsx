@@ -19,6 +19,8 @@ vi.mock('../api/client', async (importOriginal) => {
       previa: vi.fn(),
       deletePrevia: vi.fn(),
       envios: vi.fn(),
+      homologada: vi.fn(),
+      buscarHomologada: vi.fn(),
       competencias: vi.fn(),
       summary: vi.fn(),
       scoreHistory: vi.fn(),
@@ -74,6 +76,7 @@ describe('Home — prévia do mês', () => {
       { competencia: '2025-11', origem: 'previa', acao: 'substituicao', usuario: 'bia', em: '2026-11-21T13:00:00+00:00' },
       { competencia: '2025-11', origem: 'previa', acao: 'envio', usuario: 'ana', em: '2026-11-20T13:00:00+00:00' },
     ]);
+    vi.mocked(api.homologada).mockResolvedValue(null);
     vi.mocked(api.summary).mockRejectedValue(new Error('sem resumo'));
     vi.mocked(api.scoreHistory).mockRejectedValue(new Error('sem histórico'));
   });
@@ -83,6 +86,21 @@ describe('Home — prévia do mês', () => {
   it('mostra quem enviou a prévia do mês ativo', async () => {
     renderHome();
     expect(await screen.findByText(/Prévia de 11\/2025 enviada por ana/)).toBeTruthy();
+  });
+
+  it('busca a homologada no SICONFI e mostra score e data da busca', async () => {
+    vi.mocked(api.buscarHomologada).mockResolvedValue({
+      ...RUN,
+      total_pendencias: 12,
+      score: { pontuacao: 91.5, banda: 'A' },
+    } as RunSummary);
+    renderHome();
+    await userEvent.click(await screen.findByRole('button', { name: 'Buscar no SICONFI' }));
+    vi.mocked(api.homologada).mockResolvedValue({
+      siconfi: '2507507EX', competencia: '2025-11', enviado_por: 'ana', enviado_em: '2026-11-29T15:00:00+00:00',
+    });
+    expect(await screen.findByText(/Score 91\.5 \(A\)/)).toBeTruthy();
+    expect(api.buscarHomologada).toHaveBeenCalledWith('2507507EX', '2025-11');
   });
 
   it('lista o histórico de envios do ente', async () => {

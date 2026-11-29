@@ -259,6 +259,17 @@ export const api = {
   envios: (siconfi: string, limite = 20): Promise<RegistroEnvio[]> =>
     fetchAuth(`${BASE}/envios${qs({ siconfi, limite })}`).then((r) => jsonOrThrow<RegistroEnvio[]>(r)),
 
+  homologada: async (siconfi: string, competencia: string): Promise<Previa | null> => {
+    const res = await fetchAuth(`${BASE}/homologada${qs({ siconfi, competencia })}`);
+    if (res.status === 404) return null;
+    return jsonOrThrow<Previa>(res);
+  },
+
+  buscarHomologada: (siconfi: string, competencia: string): Promise<RunSummary> =>
+    fetchAuth(`${BASE}/homologada${qs({ siconfi, competencia })}`, { method: 'POST' }).then((r) =>
+      jsonOrThrow<RunSummary>(r),
+    ),
+
   deletePrevia: async (siconfi: string, competencia: string): Promise<void> => {
     const res = await fetchAuth(`${BASE}/previa${qs({ siconfi, competencia })}`, { method: 'DELETE' });
     if (!res.ok) throw new ApiError(res.status, (await extractDetail(res)) ?? res.statusText);
