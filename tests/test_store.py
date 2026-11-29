@@ -238,3 +238,21 @@ def test_postgres_envio_substituicao_e_exclusao_ficam_registrados(pg_url: str) -
         assert conn.execute("select count(*) from historico_score").fetchone() == (1,)
     assert [e.acao for e in store.list_envios(SICONFI)] == ["exclusao", "substituicao", "envio"]
     assert store.list_envios("outro") == []
+
+
+@precisa_banco
+def test_postgres_dispensadas_upsert_e_desfazer(pg_url: str) -> None:
+    """Mesmo contrato do Parquet na tabela dispensadas."""
+    store = PostgresStore(pg_url)
+    store.dispensar("R082", "111", "conta encerrada", usuario="ana")
+    store.dispensar("R082", "111", "outro motivo", usuario="bia")
+    store.dispensar("R054", "", "não se aplica", usuario="ana")
+    todas = store.list_dispensadas()
+    assert {(d.regra_id, d.conta_contabil, d.usuario) for d in todas} == {
+        ("R082", "111", "bia"), ("R054", "", "ana"),
+    }
+    with pytest.raises(SnapshotError, match="motivo"):
+        store.dispensar("R001", "1", " ", usuario="ana")
+    assert store.desfazer_dispensa("R082", "111") is True
+    assert store.desfazer_dispensa("R082", "111") is False
+    assert [d.regra_id for d in store.list_dispensadas()] == ["R054"]

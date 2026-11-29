@@ -20,6 +20,7 @@ const NAV_GROUPS: NavGroup[] = [
       { to: '/inicio', label: 'Início', icon: 'inicio' },
       { to: '/mes', label: 'Prévia × homologada', icon: 'comparar' },
       { to: '/pendencias', label: 'Pendências', icon: 'pendencias' },
+      { to: '/dispensadas', label: 'Dispensadas', icon: 'pendencias' },
     ],
   },
   {

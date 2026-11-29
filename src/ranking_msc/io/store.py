@@ -92,6 +92,24 @@ class RegistroEnvio:
     em: datetime
 
 
+@dataclass(frozen=True)
+class Dispensada:
+    """Pendência dispensada pela equipe: vale para a regra + conta em todo mês e origem."""
+
+    regra_id: str
+    conta_contabil: str  # '' para pendência sem conta (global da matriz)
+    motivo: str
+    usuario: str
+    dispensada_em: datetime
+
+
+def _validar_motivo(motivo: str) -> str:
+    """Motivo sem espaços nas pontas; vazio é recusado."""
+    if not motivo.strip():
+        raise SnapshotError("O motivo da dispensa é obrigatório.")
+    return motivo.strip()
+
+
 class SnapshotStore(Protocol):
     """Contrato de leitura e gravação de matrizes e resultados."""
 
@@ -106,6 +124,15 @@ class SnapshotStore(Protocol):
 
     def list_envios(self, siconfi: str, limite: int = 50) -> list[RegistroEnvio]:
         """Histórico de envios do ente, mais recente primeiro."""
+
+    def list_dispensadas(self) -> list[Dispensada]:
+        """Pendências dispensadas, mais recente primeiro."""
+
+    def dispensar(self, regra_id: str, conta_contabil: str, motivo: str, *, usuario: str) -> None:
+        """Dispensa a regra + conta (substitui motivo/quem se já estava dispensada)."""
+
+    def desfazer_dispensa(self, regra_id: str, conta_contabil: str) -> bool:
+        """Volta a contar a pendência. False se não estava dispensada."""
 
     def load_msc(self, ref: MatrizRef) -> pd.DataFrame:
         """Lê a matriz normalizada. Levanta SnapshotNotFoundError se não existir."""
@@ -213,6 +240,48 @@ class ParquetStore:
                           datetime.fromisoformat(d["em"]))
             for d in reversed(linhas[-limite:])
         ]
+
+    def _dispensadas_path(self) -> Path:
+        """Arquivo JSON das dispensadas (vale para todos os entes)."""
+        return self.base_dir / "dispensadas.json"
+
+    def list_dispensadas(self) -> list[Dispensada]:
+        """Lê o dispensadas.json."""
+        path = self._dispensadas_path()
+        if not path.exists():
+            return []
+        itens = json.loads(path.read_text(encoding="utf-8"))
+        return sorted(
+            (Dispensada(**{**d, "dispensada_em": datetime.fromisoformat(d["dispensada_em"])})
+             for d in itens),
+            key=lambda d: d.dispensada_em, reverse=True,
+        )
+
+    def _gravar_dispensadas(self, itens: list[Dispensada]) -> None:
+        """Regrava o dispensadas.json inteiro."""
+        self.base_dir.mkdir(parents=True, exist_ok=True)
+        dados = [{**d.__dict__, "dispensada_em": d.dispensada_em.isoformat()} for d in itens]
+        self._dispensadas_path().write_text(json.dumps(dados), encoding="utf-8")
+
+    def dispensar(self, regra_id: str, conta_contabil: str, motivo: str, *, usuario: str) -> None:
+        """Acrescenta (ou troca) a dispensa da regra + conta."""
+        motivo = _validar_motivo(motivo)
+        outras = [
+            d for d in self.list_dispensadas()
+            if (d.regra_id, d.conta_contabil) != (regra_id, conta_contabil)
+        ]
+        nova = Dispensada(regra_id, conta_contabil, motivo, usuario, datetime.now().astimezone())
+        self._gravar_dispensadas([nova, *outras])
+
+    def desfazer_dispensa(self, regra_id: str, conta_contabil: str) -> bool:
+        """Tira a regra + conta do arquivo."""
+        todas = self.list_dispensadas()
+        chave = (regra_id, conta_contabil)
+        restantes = [d for d in todas if (d.regra_id, d.conta_contabil) != chave]
+        if len(restantes) == len(todas):
+            return False
+        self._gravar_dispensadas(restantes)
+        return True
 
     def load_msc(self, ref: MatrizRef) -> pd.DataFrame:
         """Lê o msc_normalizado.parquet."""
@@ -345,6 +414,36 @@ class PostgresStore:
                 (siconfi, limite),
             ).fetchall()
         return [RegistroEnvio(siconfi, *r) for r in rows]
+
+    def list_dispensadas(self) -> list[Dispensada]:
+        """Linhas da tabela dispensadas."""
+        with connect(self._url) as conn:
+            rows = conn.execute(
+                "select regra_id, conta_contabil, motivo, usuario, dispensada_em"
+                " from dispensadas order by dispensada_em desc"
+            ).fetchall()
+        return [Dispensada(*r) for r in rows]
+
+    def dispensar(self, regra_id: str, conta_contabil: str, motivo: str, *, usuario: str) -> None:
+        """Upsert na tabela dispensadas."""
+        motivo = _validar_motivo(motivo)
+        with connect(self._url) as conn:
+            conn.execute(
+                "insert into dispensadas (regra_id, conta_contabil, motivo, usuario)"
+                " values (%s, %s, %s, %s) on conflict (regra_id, conta_contabil) do update"
+                " set motivo = excluded.motivo, usuario = excluded.usuario,"
+                " dispensada_em = now()",
+                (regra_id, conta_contabil, motivo, usuario),
+            )
+
+    def desfazer_dispensa(self, regra_id: str, conta_contabil: str) -> bool:
+        """Apaga a linha da regra + conta."""
+        with connect(self._url) as conn:
+            cur = conn.execute(
+                "delete from dispensadas where regra_id = %s and conta_contabil = %s",
+                (regra_id, conta_contabil),
+            )
+        return bool(cur.rowcount)
 
     def load_msc(self, ref: MatrizRef) -> pd.DataFrame:
         """Lê a matriz na ordem em que foi gravada, com as colunas do msc_normalizado."""

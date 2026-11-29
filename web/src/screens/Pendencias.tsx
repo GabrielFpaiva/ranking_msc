@@ -6,7 +6,7 @@ import { DimTag } from '../components/DimTag';
 import { Sev } from '../components/Sev';
 import { useDrawer } from '../store/useDrawer';
 import { useMCRA } from '../store/useMCRA';
-import type { PendenciasPage, Severidade } from '../types';
+import type { Pendencia, PendenciasPage, Severidade } from '../types';
 
 const SEV_OPTIONS: (Severidade | '')[] = ['', 'ERRO', 'ALERTA', 'INFO'];
 const DIM_OPTIONS: { value: string; label: string }[] = [
@@ -33,6 +33,9 @@ export function Pendencias() {
   const [filterRegra, setFilterRegra] = useState('');
   const [filterConta, setFilterConta] = useState('');
   const [currentPage, setCurrentPage] = useState(0);
+  const [ocultarDispensadas, setOcultarDispensadas] = useState(false);
+  const [versao, setVersao] = useState(0);
+  const [dispensaErro, setDispensaErro] = useState<string | null>(null);
 
   useEffect(() => {
     // Troca de competência/ente: zera paginação e limpa a tabela anterior para
@@ -56,6 +59,7 @@ export function Pendencias() {
         severidade: filterSev || undefined,
         conta_prefix: filterConta || undefined,
         dimensao: filterDimensao || undefined,
+        ocultar_dispensadas: ocultarDispensadas || undefined,
         offset: currentPage * PAGE_SIZE,
         limit: PAGE_SIZE,
       })
@@ -73,7 +77,34 @@ export function Pendencias() {
     return () => {
       cancelled = true;
     };
-  }, [siconfi, competencia, filterRegra, filterSev, filterConta, filterDimensao, currentPage]);
+  }, [
+    siconfi, competencia, filterRegra, filterSev, filterConta, filterDimensao, currentPage,
+    ocultarDispensadas, versao,
+  ]);
+
+  async function alternarDispensa(p: Pendencia): Promise<void> {
+    setDispensaErro(null);
+    const alvo = `${p.regra_id}${p.conta_contabil ? ` na conta ${p.conta_contabil}` : ''}`;
+    try {
+      if (p.dispensada) {
+        if (!window.confirm(`Voltar a contar ${alvo}?`)) return;
+        await api.desfazerDispensa(p.regra_id, p.conta_contabil);
+      } else {
+        const motivo = window.prompt(
+          `Por que ${alvo} não faz sentido? Vale para todos os meses, prévia e homologada.`,
+        );
+        if (motivo === null) return;
+        if (!motivo.trim()) {
+          setDispensaErro('O motivo é obrigatório para dispensar.');
+          return;
+        }
+        await api.dispensar(p.regra_id, p.conta_contabil, motivo.trim());
+      }
+      setVersao((v) => v + 1);
+    } catch (err) {
+      setDispensaErro(err instanceof ApiError ? err.userMessage : 'Não foi possível salvar a dispensa.');
+    }
+  }
 
   // Mudança de dimensão (dropdown, deep-link, back/forward) volta para a 1ª página.
   useEffect(() => {
@@ -96,6 +127,7 @@ export function Pendencias() {
     setFilterRegra('');
     setFilterConta('');
     setDimensaoFilter('');
+    setOcultarDispensadas(false);
     setCurrentPage(0);
   }
 
@@ -186,6 +218,17 @@ export function Pendencias() {
           />
         </div>
 
+        <div className="samid-filter-group">
+          <label className="samid-check">
+            <input
+              type="checkbox"
+              checked={ocultarDispensadas}
+              onChange={(e) => handleFilterChange(setOcultarDispensadas)(e.target.checked)}
+            />
+            Ocultar dispensadas
+          </label>
+        </div>
+
         <button
           type="button"
           className="samid-btn samid-btn-ghost samid-btn-block"
@@ -217,6 +260,12 @@ export function Pendencias() {
           </p>
         )}
 
+        {dispensaErro && (
+          <p className="samid-pill samid-pill-erro" role="alert">
+            {dispensaErro}
+          </p>
+        )}
+
         {page && total > 0 && (
           <p className="samid-muted" style={{ fontSize: 12, margin: '0 0 8px' }}>
             Mostrando {rangeStart.toLocaleString('pt-BR')}–{rangeEnd.toLocaleString('pt-BR')} de {total.toLocaleString('pt-BR')} pendências
@@ -235,11 +284,15 @@ export function Pendencias() {
                     <th>Descrição</th>
                     <th>Esperado</th>
                     <th>Encontrado</th>
+                    <th>Dispensa</th>
                   </tr>
                 </thead>
                 <tbody>
                   {page.items.map((p, i) => (
-                    <tr key={`${p.regra_id}-${p.conta_contabil}-${i}`}>
+                    <tr
+                      key={`${p.regra_id}-${p.conta_contabil}-${i}`}
+                      style={p.dispensada ? { opacity: 0.55 } : undefined}
+                    >
                       <td style={{ cursor: 'pointer' }} onClick={() => openRule(p.regra_id)}>
                         <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
                           <span className="mono" style={{ fontWeight: 600 }}>
@@ -261,6 +314,16 @@ export function Pendencias() {
                       <td>{p.descricao}</td>
                       <td className="mono">{p.valor_esperado ?? '—'}</td>
                       <td className="mono">{p.valor_encontrado ?? '—'}</td>
+                      <td>
+                        <button
+                          type="button"
+                          className="samid-btn samid-btn-ghost"
+                          onClick={() => void alternarDispensa(p)}
+                          title={p.dispensada ? 'Voltar a contar esta pendência' : 'Esse erro não faz sentido'}
+                        >
+                          {p.dispensada ? 'Desfazer' : 'Dispensar'}
+                        </button>
+                      </td>
                     </tr>
                   ))}
                 </tbody>

@@ -30,6 +30,19 @@ export interface Summary {
   total_pendencias: number;
   score: Score;
   top_regras: TopRule[];
+  /** Pendências que casam com uma dispensa (regra + conta). */
+  total_dispensadas: number;
+  /** Score sem as dispensadas; null quando nenhuma casou. */
+  score_ajustado: Score | null;
+}
+
+/** Pendência dispensada pela equipe (F7-14): regra + conta, vale para sempre. */
+export interface Dispensada {
+  regra_id: string;
+  conta_contabil: string;
+  motivo: string;
+  usuario: string;
+  dispensada_em: string;
 }
 
 export interface TopRule {
@@ -87,6 +100,7 @@ export interface Pendencia {
   valor_esperado: string | null;
   valor_encontrado: string | null;
   competencia: string;
+  dispensada: boolean;
 }
 
 export interface PendenciasPage {

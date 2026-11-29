@@ -19,16 +19,40 @@ from app.api.schemas import (
     SummaryOut,
     TopRuleOut,
 )
-from ranking_msc.engine.score_engine import calculate_score
+from ranking_msc.engine.score_engine import ScoreResult, calculate_score
 from ranking_msc.exceptions import SnapshotNotFoundError
 from ranking_msc.io.store import MatrizRef
 from ranking_msc.outputs.aggregations import top_violated_rules
+from ranking_msc.services.dispensadas import mascara_dispensadas
 
 router = APIRouter(
     prefix="/api",
     tags=["summary"],
     dependencies=[Depends(get_current_user)],
 )
+
+
+def _score_out(score_result: ScoreResult) -> ScoreOut:
+    """ScoreResult do motor no formato da API."""
+    return ScoreOut(
+        pontuacao=score_result.pontuacao,
+        banda=score_result.banda,  # type: ignore[arg-type]
+        dimensions={
+            k: DimensionScoreOut(
+                dimension=v.dimension,
+                score=v.score,
+                weight_normalized=v.weight_normalized,
+                rules_total=v.rules_total,
+                rules_passed=v.rules_passed,
+                rules_failed_alerta=v.rules_failed_alerta,
+                rules_failed_erro=v.rules_failed_erro,
+            )
+            for k, v in score_result.dimensions.items()
+        },
+        regras_executadas=score_result.regras_executadas,
+        regras_falhas_erro=score_result.regras_falhas_erro,
+        regras_falhas_alerta=score_result.regras_falhas_alerta,
+    )
 
 
 @router.get(
@@ -54,31 +78,21 @@ def get_summary(
     meta = store.load_rule_ids(ref)
     rule_ids = meta if meta is not None else list(get_settings().rules.enabled)
     score_result = calculate_score(pendencias, rule_ids)
+    dispensadas = mascara_dispensadas(pendencias, store.list_dispensadas())
+    ajustado = (
+        _score_out(calculate_score(pendencias[~dispensadas], rule_ids))
+        if dispensadas.any()
+        else None
+    )
     top = top_violated_rules(pendencias, limit=8)
 
     return SummaryOut(
         siconfi=siconfi,
         competencia=competencia,
         total_pendencias=int(len(pendencias)),
-        score=ScoreOut(
-            pontuacao=score_result.pontuacao,
-            banda=score_result.banda,  # type: ignore[arg-type]
-            dimensions={
-                k: DimensionScoreOut(
-                    dimension=v.dimension,
-                    score=v.score,
-                    weight_normalized=v.weight_normalized,
-                    rules_total=v.rules_total,
-                    rules_passed=v.rules_passed,
-                    rules_failed_alerta=v.rules_failed_alerta,
-                    rules_failed_erro=v.rules_failed_erro,
-                )
-                for k, v in score_result.dimensions.items()
-            },
-            regras_executadas=score_result.regras_executadas,
-            regras_falhas_erro=score_result.regras_falhas_erro,
-            regras_falhas_alerta=score_result.regras_falhas_alerta,
-        ),
+        score=_score_out(score_result),
+        total_dispensadas=int(dispensadas.sum()),
+        score_ajustado=ajustado,
         top_regras=[
             TopRuleOut(
                 regra_id=r.regra_id,

@@ -26,6 +26,7 @@ from app.api.routes import caixa as caixa_routes
 from app.api.routes import compare as compare_routes
 from app.api.routes import competencias as competencias_routes
 from app.api.routes import contas as contas_routes
+from app.api.routes import dispensadas as dispensadas_routes
 from app.api.routes import entregas as entregas_routes
 from app.api.routes import exports as exports_routes
 from app.api.routes import homologada as homologada_routes
@@ -140,6 +141,7 @@ app.include_router(competencias_routes.router)
 app.include_router(score_routes.router)
 app.include_router(summary_routes.router)
 app.include_router(pendencias_routes.router)
+app.include_router(dispensadas_routes.router)
 app.include_router(rules_routes.router)
 app.include_router(contas_routes.router)
 app.include_router(caixa_routes.router)

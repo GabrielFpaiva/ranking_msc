@@ -8,6 +8,7 @@ import type {
   Competencia,
   ContaDetail,
   ContaList,
+  Dispensada,
   EntregasResponse,
   EscalaUso,
   Heatmap,
@@ -202,7 +203,7 @@ export async function apiAcceptInvite(code: string, password: string): Promise<I
   return jsonOrThrow<InviteAccepted>(res);
 }
 
-function qs(params: Record<string, string | number | undefined | null>): string {
+function qs(params: Record<string, string | number | boolean | undefined | null>): string {
   const entries = Object.entries(params).filter(
     ([, v]) => v !== undefined && v !== null && v !== '',
   );
@@ -299,10 +300,30 @@ export const api = {
     severidade?: string;
     conta_prefix?: string;
     dimensao?: string;
+    ocultar_dispensadas?: boolean;
     offset?: number;
     limit?: number;
   }): Promise<PendenciasPage> =>
     fetchAuth(`${BASE}/pendencias${qs(params)}`).then((r) => jsonOrThrow<PendenciasPage>(r)),
+
+  dispensadas: (): Promise<Dispensada[]> =>
+    fetchAuth(`${BASE}/dispensadas`).then((r) => jsonOrThrow<Dispensada[]>(r)),
+
+  dispensar: async (regra_id: string, conta_contabil: string, motivo: string): Promise<void> => {
+    const res = await fetchAuth(`${BASE}/dispensadas`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ regra_id, conta_contabil, motivo }),
+    });
+    if (!res.ok) throw new ApiError(res.status, (await extractDetail(res)) ?? res.statusText);
+  },
+
+  desfazerDispensa: async (regra_id: string, conta_contabil: string): Promise<void> => {
+    const res = await fetchAuth(`${BASE}/dispensadas${qs({ regra_id, conta_contabil })}`, {
+      method: 'DELETE',
+    });
+    if (!res.ok) throw new ApiError(res.status, (await extractDetail(res)) ?? res.statusText);
+  },
 
   rules: (): Promise<Rule[]> =>
     fetchAuth(`${BASE}/rules`).then((r) => jsonOrThrow<Rule[]>(r)),

@@ -341,6 +341,13 @@ export function Home() {
           {summary ? (
             <>
               <ScoreBadge pontuacao={summary.score.pontuacao} banda={summary.score.banda} size="lg" />
+              {summary.score_ajustado && (
+                <p className="samid-muted" style={{ margin: '8px 0 0' }}>
+                  Sem as {summary.total_dispensadas.toLocaleString('pt-BR')} pendência(s) dispensada(s):{' '}
+                  <strong className="mono">{summary.score_ajustado.pontuacao.toFixed(1)}</strong> (
+                  {summary.score_ajustado.banda})
+                </p>
+              )}
               <div className="samid-score-breakdown">
                 {Object.entries(summary.score.dimensions).map(([key, dim]) => (
                   <div

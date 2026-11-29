@@ -15,6 +15,7 @@ from app.api.schemas import PendenciaOut, PendenciasPageOut
 from ranking_msc.exceptions import SnapshotNotFoundError
 from ranking_msc.io.store import MatrizRef
 from ranking_msc.outputs.aggregations import filter_pendencias
+from ranking_msc.services.dispensadas import mascara_dispensadas
 
 router = APIRouter(
     prefix="/api",
@@ -39,6 +40,7 @@ def list_pendencias(
     dimensao: str | None = Query(
         None, description="Dimensão de pontuação (ex: Fechamento, IC_Dominio)"
     ),
+    ocultar_dispensadas: bool = Query(False, description="Esconde as dispensadas"),
     offset: int = Query(0, ge=0),
     limit: int = Query(100, ge=1, le=1000),
 ) -> PendenciasPageOut:
@@ -59,6 +61,11 @@ def list_pendencias(
         conta_contabil_prefix=conta_prefix,
         dimensao=dimensao,
     )
+    filtered = filtered.assign(
+        _dispensada=mascara_dispensadas(filtered, store.list_dispensadas())
+    )
+    if ocultar_dispensadas:
+        filtered = filtered[~filtered["_dispensada"]]
     total = int(len(filtered))
     page = filtered.iloc[offset : offset + limit]
 
@@ -73,6 +80,7 @@ def list_pendencias(
             valor_esperado=_optional_str(row.get("valor_esperado")),
             valor_encontrado=_optional_str(row.get("valor_encontrado")),
             competencia=str(row.get("competencia", competencia)),
+            dispensada=bool(row["_dispensada"]),
         )
         for _, row in page.iterrows()
     ]
