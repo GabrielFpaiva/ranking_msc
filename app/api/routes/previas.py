@@ -3,6 +3,7 @@ app.api.routes.previas
 ~~~~~~~~~~~~~~~~~~~~~~
 
 GET/DELETE /api/previa — quem enviou a prévia do mês e exclusão dela (F7-10).
+GET /api/envios — histórico de envios do ente (F7-11).
 """
 
 from __future__ import annotations
@@ -28,6 +29,31 @@ class PreviaOut(BaseModel):
     competencia: str
     enviado_por: str | None
     enviado_em: datetime | None
+
+
+class RegistroEnvioOut(BaseModel):
+    """Linha do histórico de envios (envio, substituição ou exclusão)."""
+
+    competencia: str
+    origem: str
+    acao: str
+    usuario: str | None
+    em: datetime
+
+
+@router.get(
+    "/envios", response_model=list[RegistroEnvioOut], summary="Histórico de envios do ente"
+)
+def list_envios(
+    siconfi: str = _SICONFI, limite: int = Query(50, ge=1, le=500)
+) -> list[RegistroEnvioOut]:
+    """Envios, substituições e exclusões de matrizes do ente, mais recente primeiro."""
+    return [
+        RegistroEnvioOut(
+            competencia=r.competencia, origem=r.origem, acao=r.acao, usuario=r.usuario, em=r.em
+        )
+        for r in get_store().list_envios(siconfi, limite)
+    ]
 
 
 @router.get("/previa", response_model=PreviaOut, summary="Quem enviou a prévia do mês")

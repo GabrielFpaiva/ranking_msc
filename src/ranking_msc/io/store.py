@@ -80,6 +80,18 @@ class EnvioInfo:
     enviado_em: datetime | None
 
 
+@dataclass(frozen=True)
+class RegistroEnvio:
+    """Uma linha do histórico de envios: envio, substituição ou exclusão de uma matriz."""
+
+    siconfi: str
+    competencia: str
+    origem: str
+    acao: str
+    usuario: str | None
+    em: datetime
+
+
 class SnapshotStore(Protocol):
     """Contrato de leitura e gravação de matrizes e resultados."""
 
@@ -91,6 +103,9 @@ class SnapshotStore(Protocol):
 
     def delete_msc(self, ref: MatrizRef, *, usuario: str) -> bool:
         """Apaga a matriz e o que depende dela. False se não existia."""
+
+    def list_envios(self, siconfi: str, limite: int = 50) -> list[RegistroEnvio]:
+        """Histórico de envios do ente, mais recente primeiro."""
 
     def load_msc(self, ref: MatrizRef) -> pd.DataFrame:
         """Lê a matriz normalizada. Levanta SnapshotNotFoundError se não existir."""
@@ -141,11 +156,13 @@ class ParquetStore:
 
     def save_msc(self, ref: MatrizRef, df: pd.DataFrame, *, usuario: str) -> None:
         """Grava o msc_normalizado.parquet e o envio.json (quem e quando)."""
+        existia = self.load_envio(ref) is not None
         write_snapshot_atomic(df, ref.competencia, base_dir=self._dir(ref), label="msc_normalizado")
         envio = {"enviado_por": usuario, "enviado_em": datetime.now().astimezone().isoformat()}
         (self._dir(ref) / ref.competencia / "envio.json").write_text(
             json.dumps(envio), encoding="utf-8"
         )
+        self._registrar(ref, "substituicao" if existia else "envio", usuario)
 
     def load_envio(self, ref: MatrizRef) -> EnvioInfo | None:
         """Lê o envio.json; matriz sem ele (gravada antes da F7-10) vem com campos None."""
@@ -164,7 +181,31 @@ class ParquetStore:
         if not comp_dir.is_dir():
             return False
         shutil.rmtree(comp_dir)
+        self._registrar(ref, "exclusao", usuario)
         return True
+
+    def _registrar(self, ref: MatrizRef, acao: str, usuario: str) -> None:
+        """Acrescenta uma linha em ``<raiz>/<siconfi>/envios.jsonl``."""
+        linha = {
+            "competencia": ref.competencia, "origem": ref.origem, "acao": acao,
+            "usuario": usuario, "em": datetime.now().astimezone().isoformat(),
+        }
+        path = self.base_dir / ref.siconfi / "envios.jsonl"
+        path.parent.mkdir(parents=True, exist_ok=True)
+        with path.open("a", encoding="utf-8") as f:
+            f.write(json.dumps(linha) + "\n")
+
+    def list_envios(self, siconfi: str, limite: int = 50) -> list[RegistroEnvio]:
+        """Lê o envios.jsonl do ente, mais recente primeiro."""
+        path = self.base_dir / siconfi / "envios.jsonl"
+        if not path.exists():
+            return []
+        linhas = [json.loads(t) for t in path.read_text(encoding="utf-8").splitlines() if t]
+        return [
+            RegistroEnvio(siconfi, d["competencia"], d["origem"], d["acao"], d["usuario"],
+                          datetime.fromisoformat(d["em"]))
+            for d in reversed(linhas[-limite:])
+        ]
 
     def load_msc(self, ref: MatrizRef) -> pd.DataFrame:
         """Lê o msc_normalizado.parquet."""
@@ -287,6 +328,16 @@ class PostgresStore:
             if apagada:
                 self._registrar(conn, ref, "exclusao", usuario)
         return bool(apagada)
+
+    def list_envios(self, siconfi: str, limite: int = 50) -> list[RegistroEnvio]:
+        """Linhas de registros_envio do ente, mais recente primeiro."""
+        with connect(self._url) as conn:
+            rows = conn.execute(
+                "select competencia, origem, acao, usuario, em from registros_envio"
+                " where siconfi = %s order by em desc, id desc limit %s",
+                (siconfi, limite),
+            ).fetchall()
+        return [RegistroEnvio(siconfi, *r) for r in rows]
 
     def load_msc(self, ref: MatrizRef) -> pd.DataFrame:
         """Lê a matriz na ordem em que foi gravada, com as colunas do msc_normalizado."""

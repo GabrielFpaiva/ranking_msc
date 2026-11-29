@@ -211,6 +211,9 @@ def test_parquet_store_envio_e_exclusao(tmp_path: Path) -> None:
     assert store.delete_msc(ref, usuario="bia") is True
     assert store.load_envio(ref) is None and store.list_refs() == []
     assert store.delete_msc(ref, usuario="bia") is False
+    assert [(e.acao, e.usuario) for e in store.list_envios(SICONFI)] == [
+        ("exclusao", "bia"), ("envio", "ana"),
+    ]
 
 
 @precisa_banco
@@ -233,3 +236,5 @@ def test_postgres_envio_substituicao_e_exclusao_ficam_registrados(pg_url: str) -
         acoes = conn.execute("select acao, usuario from registros_envio order by id").fetchall()
         assert acoes == [("envio", "ana"), ("substituicao", "bia"), ("exclusao", "caio")]
         assert conn.execute("select count(*) from historico_score").fetchone() == (1,)
+    assert [e.acao for e in store.list_envios(SICONFI)] == ["exclusao", "substituicao", "envio"]
+    assert store.list_envios("outro") == []

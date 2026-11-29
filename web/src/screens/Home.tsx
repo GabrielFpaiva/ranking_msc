@@ -9,7 +9,7 @@ import { UploadDrop } from '../components/UploadDrop';
 import { ScoreChart } from '../components/charts/ScoreChart';
 import { useDrawer } from '../store/useDrawer';
 import { useMCRA } from '../store/useMCRA';
-import type { Previa, RunSummary, ScoreHistory, Summary } from '../types';
+import type { Previa, RegistroEnvio, RunSummary, ScoreHistory, Summary } from '../types';
 
 const MESES = [
   'Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho', 'Julho', 'Agosto',
@@ -26,6 +26,13 @@ function quando(iso: string | null): string {
   return iso ? new Date(iso).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' }) : 'data desconhecida';
 }
 
+const ACOES: Record<RegistroEnvio['acao'], string> = {
+  envio: 'Envio',
+  substituicao: 'Substituição',
+  exclusao: 'Exclusão',
+  busca: 'Busca no SICONFI',
+};
+
 /** Mês anterior ao de hoje: é a prévia que a equipe costuma testar. */
 function mesPadrao(): { ano: number; mes: number } {
   const hoje = new Date();
@@ -38,6 +45,8 @@ export function Home() {
   const [{ ano, mes }, setEscolha] = useState(mesPadrao);
   const [previa, setPrevia] = useState<Previa | null>(null);
   const [apagando, setApagando] = useState(false);
+  const [envios, setEnvios] = useState<RegistroEnvio[]>([]);
+  const [exclusoes, setExclusoes] = useState(0);
   const { openRule } = useDrawer();
   const navigate = useNavigate();
   const [history, setHistory] = useState<ScoreHistory | null>(null);
@@ -87,6 +96,25 @@ export function Home() {
       cancelled = true;
     };
   }, [siconfi, competencia, run?.execucao_id]);
+
+  useEffect(() => {
+    if (!siconfi) {
+      setEnvios([]);
+      return;
+    }
+    let cancelled = false;
+    api
+      .envios(siconfi)
+      .then((data) => {
+        if (!cancelled) setEnvios(data);
+      })
+      .catch(() => {
+        if (!cancelled) setEnvios([]);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [siconfi, run?.execucao_id, exclusoes]);
 
   useEffect(() => {
     if (!siconfi) return;
@@ -139,6 +167,7 @@ export function Home() {
       await api.deletePrevia(siconfi, competencia);
       setPrevia(null);
       setRun(null);
+      setExclusoes((n) => n + 1);
       const restantes = await api.competencias(siconfi);
       if (restantes.length > 0) setCurrent(siconfi, restantes[0].competencia);
       else reset();
@@ -334,6 +363,38 @@ export function Home() {
           <p className="samid-muted">Sem regras violadas — parabéns.</p>
         ) : (
           <p className="samid-muted">A lista aparece após a primeira execução.</p>
+        )}
+      </section>
+      <section className="samid-card">
+        <div className="samid-card-head">
+          <div>
+            <div className="samid-eyebrow">Prévias · {siconfi ?? '—'}</div>
+            <h2 className="samid-card-title">Histórico de envios</h2>
+          </div>
+        </div>
+        {envios.length > 0 ? (
+          <table className="samid-table samid-table-dense">
+            <thead>
+              <tr>
+                <th>Quando</th>
+                <th>Competência</th>
+                <th>Ação</th>
+                <th>Quem</th>
+              </tr>
+            </thead>
+            <tbody>
+              {envios.map((e) => (
+                <tr key={`${e.em}-${e.acao}-${e.competencia}`}>
+                  <td className="mono">{quando(e.em)}</td>
+                  <td className="mono">{mesAno(e.competencia)}</td>
+                  <td>{ACOES[e.acao]}</td>
+                  <td>{e.usuario ?? '—'}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        ) : (
+          <p className="samid-muted">Nenhum envio registrado para este ente.</p>
         )}
       </section>
     </div>

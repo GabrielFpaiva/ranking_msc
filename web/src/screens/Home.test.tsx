@@ -18,6 +18,7 @@ vi.mock('../api/client', async (importOriginal) => {
       run: vi.fn(),
       previa: vi.fn(),
       deletePrevia: vi.fn(),
+      envios: vi.fn(),
       competencias: vi.fn(),
       summary: vi.fn(),
       scoreHistory: vi.fn(),
@@ -69,6 +70,10 @@ describe('Home — prévia do mês', () => {
       enviado_por: 'ana',
       enviado_em: '2026-11-20T13:00:00+00:00',
     });
+    vi.mocked(api.envios).mockResolvedValue([
+      { competencia: '2025-11', origem: 'previa', acao: 'substituicao', usuario: 'bia', em: '2026-11-21T13:00:00+00:00' },
+      { competencia: '2025-11', origem: 'previa', acao: 'envio', usuario: 'ana', em: '2026-11-20T13:00:00+00:00' },
+    ]);
     vi.mocked(api.summary).mockRejectedValue(new Error('sem resumo'));
     vi.mocked(api.scoreHistory).mockRejectedValue(new Error('sem histórico'));
   });
@@ -78,6 +83,13 @@ describe('Home — prévia do mês', () => {
   it('mostra quem enviou a prévia do mês ativo', async () => {
     renderHome();
     expect(await screen.findByText(/Prévia de 11\/2025 enviada por ana/)).toBeTruthy();
+  });
+
+  it('lista o histórico de envios do ente', async () => {
+    renderHome();
+    expect(await screen.findByText('Substituição')).toBeTruthy();
+    expect(screen.getByText('Envio')).toBeTruthy();
+    expect(screen.getByText('bia')).toBeTruthy();
   });
 
   it('envia o mês escolhido e, com prévia existente, só substitui após confirmar', async () => {
@@ -118,5 +130,6 @@ describe('Home — prévia do mês', () => {
     await waitFor(() => expect(setCurrent).toHaveBeenCalledWith('2507507EX', '2025-10'));
     expect(api.deletePrevia).toHaveBeenCalledWith('2507507EX', '2025-11');
     expect(reset).not.toHaveBeenCalled();
+    await waitFor(() => expect(api.envios).toHaveBeenCalledTimes(2)); // histórico recarrega
   });
 });
