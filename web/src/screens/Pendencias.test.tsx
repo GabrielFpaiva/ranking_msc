@@ -13,7 +13,7 @@ vi.mock('../api/client', async (importOriginal) => {
   const mod = await importOriginal<typeof import('../api/client')>();
   return {
     ...mod,
-    api: { ...mod.api, pendencias: vi.fn(), exportExcel: vi.fn() },
+    api: { ...mod.api, pendencias: vi.fn(), exportExcel: vi.fn(), dispensar: vi.fn(), desfazerDispensa: vi.fn() },
   };
 });
 
@@ -42,6 +42,7 @@ const PAGE: PendenciasPage = {
       valor_esperado: '100,00',
       valor_encontrado: '90,00',
       competencia: '2025-11',
+      dispensada: false,
     },
     {
       regra_id: 'R054',
@@ -53,6 +54,7 @@ const PAGE: PendenciasPage = {
       valor_esperado: '50,00',
       valor_encontrado: '40,00',
       competencia: '2025-11',
+      dispensada: true,
     },
   ],
 };
@@ -160,5 +162,53 @@ describe('Pendencias — filtros', () => {
         }),
       );
     });
+  });
+});
+
+describe('Pendencias — dispensar (F7-14)', () => {
+  it('dispensar pede o motivo, grava regra + conta e recarrega a lista', async () => {
+    const user = userEvent.setup();
+    vi.mocked(api.dispensar).mockResolvedValue();
+    const prompt = vi.spyOn(window, 'prompt').mockReturnValue('  conta encerrada  ');
+    renderPendencias();
+    await screen.findByText('Débito difere do crédito');
+
+    await user.click(screen.getByRole('button', { name: 'Dispensar' }));
+
+    expect(prompt.mock.calls[0][0]).toMatch(/R082 na conta 111110200/);
+    expect(api.dispensar).toHaveBeenCalledWith('R082', '111110200', 'conta encerrada');
+    await waitFor(() => expect(pendenciasMock).toHaveBeenCalledTimes(2));
+    prompt.mockRestore();
+  });
+
+  it('motivo vazio não grava e avisa', async () => {
+    const user = userEvent.setup();
+    vi.mocked(api.dispensar).mockClear();
+    const prompt = vi.spyOn(window, 'prompt').mockReturnValue('   ');
+    renderPendencias();
+    await screen.findByText('Débito difere do crédito');
+    await user.click(screen.getByRole('button', { name: 'Dispensar' }));
+    expect(await screen.findByText('O motivo é obrigatório para dispensar.')).toBeTruthy();
+    expect(api.dispensar).not.toHaveBeenCalled();
+    prompt.mockRestore();
+  });
+
+  it('pendência dispensada oferece desfazer e o filtro oculta as dispensadas', async () => {
+    const user = userEvent.setup();
+    vi.mocked(api.desfazerDispensa).mockResolvedValue();
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true);
+    renderPendencias();
+    await screen.findByText('Débito difere do crédito');
+
+    await user.click(screen.getByRole('button', { name: 'Desfazer' }));
+    expect(api.desfazerDispensa).toHaveBeenCalledWith('R054', '211110100');
+
+    await user.click(screen.getByRole('checkbox', { name: 'Ocultar dispensadas' }));
+    await waitFor(() =>
+      expect(pendenciasMock).toHaveBeenLastCalledWith(
+        expect.objectContaining({ ocultar_dispensadas: true, offset: 0 }),
+      ),
+    );
+    confirm.mockRestore();
   });
 });

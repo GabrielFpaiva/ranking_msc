@@ -275,3 +275,48 @@ def test_homologada_nao_entregue_retorna_404(
     )
     assert resposta.status_code == 404
     assert "2026-10" in resposta.json()["detail"]
+
+
+def test_dispensar_pendencia_marca_lista_e_gera_score_ajustado(
+    isolated_dirs: tuple[Path, Path],
+) -> None:
+    """Dispensa regra + conta: pendência marcada, score ajustado no resumo, desfazer volta."""
+    client = TestClient(app)
+    assert client.post(
+        "/api/run", files={"file": ("msc.csv", _build_msc_csv_bytes(), "text/csv")}
+    ).status_code == 200
+    params = {"siconfi": "2507507EX", "competencia": "2025-11"}
+    pagina = client.get("/api/pendencias", params=params | {"limit": 1000}).json()
+    assert pagina["total"] > 0 and not any(p["dispensada"] for p in pagina["items"])
+    alvo = pagina["items"][0]
+    mesmas = sum(
+        1 for p in pagina["items"]
+        if (p["regra_id"], p["conta_contabil"]) == (alvo["regra_id"], alvo["conta_contabil"])
+    )
+
+    assert client.post("/api/dispensadas", json={
+        "regra_id": alvo["regra_id"], "conta_contabil": alvo["conta_contabil"], "motivo": "  ",
+    }).status_code == 422
+    assert client.post("/api/dispensadas", json={
+        "regra_id": alvo["regra_id"], "conta_contabil": alvo["conta_contabil"],
+        "motivo": "conta encerrada em 2024",
+    }).status_code == 204
+
+    lista = client.get("/api/dispensadas").json()
+    assert [(d["regra_id"], d["usuario"]) for d in lista] == [(alvo["regra_id"], "test-user")]
+    marcadas = client.get("/api/pendencias", params=params | {"limit": 1000}).json()
+    assert sum(p["dispensada"] for p in marcadas["items"]) == mesmas
+    ocultas = client.get(
+        "/api/pendencias", params=params | {"limit": 1000, "ocultar_dispensadas": "true"}
+    ).json()
+    assert ocultas["total"] == pagina["total"] - mesmas
+
+    resumo = client.get("/api/summary", params=params).json()
+    assert resumo["total_dispensadas"] == mesmas
+    assert resumo["total_pendencias"] == pagina["total"]  # o oficial não muda
+    assert resumo["score_ajustado"]["pontuacao"] >= resumo["score"]["pontuacao"]
+
+    desfazer = {"regra_id": alvo["regra_id"], "conta_contabil": alvo["conta_contabil"]}
+    assert client.delete("/api/dispensadas", params=desfazer).status_code == 204
+    assert client.delete("/api/dispensadas", params=desfazer).status_code == 404
+    assert client.get("/api/summary", params=params).json()["score_ajustado"] is None

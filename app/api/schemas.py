@@ -91,6 +91,10 @@ class SummaryOut(BaseModel):
     total_pendencias: int
     score: ScoreOut
     top_regras: list[TopRuleOut]
+    total_dispensadas: int = 0
+    score_ajustado: ScoreOut | None = Field(
+        None, description="Score sem as pendências dispensadas (None se nenhuma casou)"
+    )
 
 
 class PendenciaOut(BaseModel):
@@ -105,6 +109,7 @@ class PendenciaOut(BaseModel):
     valor_esperado: str | None = None
     valor_encontrado: str | None = None
     competencia: str
+    dispensada: bool = False
 
 
 class PendenciasPageOut(BaseModel):
