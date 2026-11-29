@@ -86,6 +86,15 @@ todos usam, com a origem como campo (opção 2, em vez de trocar por dentro de `
 - O CSV original no Storage fica para a F7-10 (upload da prévia), que precisa da chave
   `service_role`.
 
+**Deploy (F7-08).** `Dockerfile` + `docker/entrypoint.sh` na raiz; `render.yaml` é o blueprint.
+O entrypoint copia o `settings.yaml.example`, aplica as migrações (`scripts/db_migrate.py`) e
+sobe o uvicorn em `$PORT`. Passos no Render: New → Blueprint → este repo; preencher
+`DATABASE_URL` (pooler do Supabase, porta 6543, senha com URL-encode); `MCRA_SECRET_KEY` é
+gerado. Depois do primeiro deploy, criar a variável de repositório `RENDER_URL` no GitHub
+(liga o `keep-alive.yml`) e fazer o primeiro acesso em `/` (setup pelo navegador). Com banco e
+sem usuário, a config é aceita com aviso (não mais `ConfigError`), senão o health daria 500 e o
+Render não liberaria o deploy. `/api/health` faz `select 1` e responde `db: ok|erro|sem_banco`.
+
 ### 7.2 Ciclo da matriz
 - **Prévia:** upload do CSV. Usuário escolhe ano e mês; o sistema confere com a competência
   do CSV e recusa se não bater. Se já existe prévia do mesmo mês/ano, avisa ("já existe

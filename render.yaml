@@ -1,0 +1,15 @@
+# Blueprint do Render (F7-08): uma API FastAPI que também serve o React.
+# Dado no Supabase (DATABASE_URL); o disco do plano free é apagado a cada deploy.
+services:
+  - type: web
+    name: mcra
+    runtime: docker
+    plan: free
+    region: ohio            # mesma região do Supabase (us-east-2)
+    healthCheckPath: /api/health
+    autoDeploy: true
+    envVars:
+      - key: DATABASE_URL   # pooler do Supabase, porta 6543; informar no painel
+        sync: false
+      - key: MCRA_SECRET_KEY
+        generateValue: true
