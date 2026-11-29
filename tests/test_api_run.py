@@ -252,6 +252,10 @@ def test_homologada_busca_roda_regras_e_guarda_separada_da_previa(
     assert [(e["acao"], e["origem"]) for e in envios] == [("busca", "homologada")]
     snap = isolated_dirs[0] / "2507507EX" / "homologada" / "2025-11" / "resultado_regras.parquet"
     assert snap.exists()
+    resumo = client.get("/api/summary", params=params | {"origem": "homologada"})
+    assert resumo.status_code == 200
+    assert resumo.json()["total_pendencias"] == resposta.json()["total_pendencias"]
+    assert client.get("/api/summary", params=params).status_code == 404  # sem prévia
 
 
 def test_homologada_nao_entregue_retorna_404(

@@ -12,6 +12,7 @@ import Entregas from './screens/Entregas';
 import { Execucao } from './screens/Execucao';
 import { Executivo } from './screens/Executivo';
 import { Home } from './screens/Home';
+import { Mes } from './screens/Mes';
 import { Login } from './screens/Login';
 import { MeuTempo } from './screens/MeuTempo';
 import { Passivos } from './screens/Passivos';
@@ -42,6 +43,7 @@ export function App() {
       >
         <Route index element={<Navigate to="/inicio" replace />} />
         <Route path="inicio" element={<Home />} />
+        <Route path="mes" element={<Mes />} />
         <Route path="executivo" element={<Executivo />} />
         <Route path="execucao" element={<Execucao />} />
         <Route path="regras" element={<Regras />} />
