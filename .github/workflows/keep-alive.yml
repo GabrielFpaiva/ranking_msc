@@ -1,0 +1,18 @@
+# Mantém o Render free acordado (dorme após 15 min sem acesso) e, como o
+# /api/health faz `select 1`, também impede o Supabase free de pausar (7 dias).
+# Pulado enquanto a variável de repositório RENDER_URL não existir.
+name: Keep-alive
+
+on:
+  schedule:
+    - cron: "*/10 * * * *"
+  workflow_dispatch:
+
+jobs:
+  ping:
+    if: ${{ vars.RENDER_URL != '' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Ping /api/health
+        run: curl -fsS --max-time 90 --retry 2 "${{ vars.RENDER_URL }}/api/health"

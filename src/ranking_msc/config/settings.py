@@ -187,13 +187,14 @@ def _parse_users(users_raw: list[Any]) -> list[UserSettings]:
 _INSECURE_SECRETS = {"", "change-me-in-production"}
 
 
-def _validate_security(security: SecuritySettings) -> None:
+def _validate_security(security: SecuritySettings, *, users_from_db: bool = False) -> None:
     """Valida a configuração de segurança JWT.
 
     Matriz de validação:
       insecure_secret + no users  → warn  (dev/não configurado)
       insecure_secret + users     → ConfigError (chave pública + usuários ativos)
       valid_secret    + no users  → ConfigError (auth ativa mas sem usuários = lockout)
+                                    com banco: warn (o setup pelo navegador cria o primeiro)
       valid_secret    + users     → OK
 
     Raises:
@@ -209,6 +210,14 @@ def _validate_security(security: SecuritySettings) -> None:
         if security.users:
             raise ConfigError(msg)
         warnings.warn(msg, stacklevel=4)
+        return
+
+    if not security.users and users_from_db:
+        warnings.warn(
+            "Nenhum usuário na tabela usuarios: o primeiro acesso é pelo navegador "
+            "(/api/auth/setup).",
+            stacklevel=4,
+        )
         return
 
     if not security.users:
@@ -283,7 +292,7 @@ def load_settings(path: Path | str | None = None) -> Settings:
         secret_key=os.environ.get(SECRET_KEY_ENV) or security.secret_key,
     )
 
-    _validate_security(security)
+    _validate_security(security, users_from_db=bool(database_url))
 
     return Settings(
         app=_parse_section(raw.get("app", {}), AppSettings, "app"),

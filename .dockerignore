@@ -1,0 +1,14 @@
+.git
+.venv
+**/node_modules
+web/dist
+data
+config/settings.yaml
+doc
+docs
+desktop
+installer
+graphify-out
+tests
+**/__pycache__
+.mcp.json

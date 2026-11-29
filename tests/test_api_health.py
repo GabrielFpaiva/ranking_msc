@@ -7,6 +7,9 @@ expõe os endpoints básicos antes que rotas de negócio sejam adicionadas.
 
 from __future__ import annotations
 
+from pathlib import Path
+
+import pytest
 from app.api.main import app
 from fastapi.testclient import TestClient
 
@@ -29,6 +32,36 @@ class TestHealthcheck:
         body = response.json()
         rules_enabled = int(body["rules_enabled"])
         assert rules_enabled >= 0
+
+
+    def test_health_sem_banco_informa_sem_banco(self) -> None:
+        """Sem DATABASE_URL o health não tenta conectar."""
+        assert client.get("/api/health").json()["db"] == "sem_banco"
+
+    def test_health_com_banco_fora_responde_200_com_db_erro(
+        self, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+    ) -> None:
+        """Banco fora não derruba o health: o Render não deve reiniciar a API por isso."""
+        monkeypatch.setenv("DATABASE_URL", "postgresql://x:y@127.0.0.1:1/z")
+        monkeypatch.setattr("ranking_msc.config.settings._load_users_from_db", lambda url: [])
+        config = tmp_path / "settings.yaml"
+        config.write_text("security:\n  secret_key: " + "d" * 64 + "\n", encoding="utf-8")
+        monkeypatch.setenv("RANKING_MSC_CONFIG", str(config))
+        response = client.get("/api/health")
+        assert response.status_code == 200
+        assert response.json()["db"] == "erro"
+
+    def test_health_com_banco_ok(
+        self, pg_url: str, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+    ) -> None:
+        """Banco no ar e tabela usuarios vazia: config aceita (setup pendente) e db ok."""
+        monkeypatch.setenv("DATABASE_URL", pg_url)
+        config = tmp_path / "settings.yaml"
+        config.write_text("security:\n  secret_key: " + "d" * 64 + "\n", encoding="utf-8")
+        monkeypatch.setenv("RANKING_MSC_CONFIG", str(config))
+        response = client.get("/api/health")
+        assert response.status_code == 200
+        assert response.json()["db"] == "ok"
 
 
 class TestApiRoot:

@@ -48,6 +48,7 @@ from app.api.uso_store import (
     limpar_cache,
 )
 from ranking_msc.exceptions import DatabaseError
+from ranking_msc.io.db import connect
 
 INTERVALO_FLUSH_S = 300
 
@@ -160,14 +161,29 @@ app.add_middleware(
 
 @app.get("/api/health")
 def healthcheck() -> dict[str, str]:
-    """Healthcheck leve — confirma que API e motor estão importáveis."""
+    """Healthcheck leve — confirma que API e motor estão importáveis.
+
+    Com banco, faz um ``select 1``: o ping do keep-alive passa por aqui e é o que
+    impede o Supabase free de pausar por inatividade. Banco fora não derruba o
+    health (``db: "erro"``), senão o Render reiniciaria a API à toa.
+    """
     settings = get_settings()
     logger = get_logger()
     logger.debug("Healthcheck called")
+    db = "sem_banco"
+    if settings.database.url:
+        try:
+            with connect(settings.database.url) as conn:
+                conn.execute("select 1")
+            db = "ok"
+        except DatabaseError:
+            logger.warning("Healthcheck: banco indisponível.")
+            db = "erro"
     return {
         "status": "ok",
         "app_title": settings.app.title,
         "rules_enabled": str(len(settings.rules.enabled)),
+        "db": db,
     }
 
 
