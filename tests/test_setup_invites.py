@@ -609,7 +609,7 @@ class TestComoScript:
         )
 
     def test_help_roda_com_diretorio_de_trabalho_fora_do_repo(self, tmp_path: Path) -> None:
-        """`python scripts/setup_invites.py --help` à mão: desktop.bootstrap é importável."""
+        """`python scripts/setup_invites.py --help` à mão: o script importa sozinho."""
         resultado = self._rodar(tmp_path, "--help")
         assert resultado.returncode == 0, resultado.stderr.decode("utf-8", "replace")
         saida = resultado.stdout.decode("cp1252", "replace")

@@ -1,6 +1,6 @@
 # Ranking MSC — Motor de Validação Contábil
 
-Aplicação interna para validação da Matriz de Saldos Contábeis (MSC) conforme regras do Ranking SICONFI. Motor Python + interface React/TypeScript (SPA) + FastAPI, entregue como aplicativo desktop instalado na máquina de cada pessoa da equipe da prefeitura.
+Aplicação interna para validação da Matriz de Saldos Contábeis (MSC) conforme regras do Ranking SICONFI. Motor Python + interface React/TypeScript (SPA) + FastAPI, publicada na web (Render + Supabase, Fase 7).
 
 **Repositório:** <https://github.com/GabrielFpaiva/ranking_msc>
 
@@ -141,44 +141,16 @@ make frontend-build
 ```
 
 O FastAPI serve `web/dist/` como estático em `/` e as rotas em `/api/*`. Serve
-para conferir o build completo antes de empacotar — a entrega real para a
-equipe da prefeitura é o instalador desktop (ver seção seguinte), não este
-processo rodando exposto em rede.
+para conferir o build completo antes do deploy.
 
-### Distribuição (aplicativo desktop)
+### Publicação (Render + Supabase)
 
-A entrega para a equipe da prefeitura é um instalador Windows,
-`MCRA-Setup-<versão>.exe`, gerado pelo workflow `Release desktop` do GitHub
-Actions a partir de uma tag `v*` (ou disparo manual). O workflow só anexa o
-instalador como artefato da execução (`upload-artifact`), para baixar na aba
-Actions; ele não cria Release no GitHub. O instalador instala o
-aplicativo em Arquivos de Programas, cria atalho no menu iniciar e na área de
-trabalho, e verifica/instala o Edge WebView2 se faltar.
+A entrega é web: `Dockerfile` + `render.yaml` na raiz, dado no Supabase
+(`DATABASE_URL`) e `MCRA_SECRET_KEY` no ambiente. Passo a passo em
+`doc/2026-11-27-fase7-mcra-web-design.md` (bloco "Deploy (F7-08)").
 
-```bash
-# Uma vez: instala pywebview e PyInstaller (extra "desktop"), que os dois alvos exigem
-pip install -e ".[desktop]"
-
-# Rodar o aplicativo desktop em desenvolvimento, sem gerar instalador
-make desktop-run
-
-# Empacotar localmente (sem passar pelo CI)
-make desktop-build
-```
-
-Dados e configuração de cada pessoa ficam em `%LOCALAPPDATA%\MCRA` — cada
-máquina tem os seus, não existe cópia central.
-
-O executável não é assinado: o Windows SmartScreen mostra aviso na primeira
-execução, e o antivírus corporativo pode bloquear. Isso precisa ser testado
-numa máquina real da prefeitura antes de qualquer distribuição ampla.
-
-### Docker Compose (aposentado)
-
-A publicação via Docker Compose (`docker compose up`, `make docker-up`) foi
-aposentada em 21/09/2026 — a entrega deixou de ser hospedada e passou a ser
-o instalador desktop acima. O material (compose, Dockerfile, nginx) está
-preservado em `doc/legacy/`.
+O aplicativo desktop (instalador Windows, 21/09/2026 a 29/11/2026) e o Docker
+Compose hospedado (até 21/09/2026) estão aposentados em `doc/legacy/`.
 
 ### Configuração e variáveis de ambiente
 
@@ -188,7 +160,7 @@ O arquivo real de configuração é `config/settings.yaml`.
 Se ele não existir:
 
 - `make bootstrap` copia `config/settings.yaml.example`;
-- no aplicativo desktop, o próprio aplicativo cria `%LOCALAPPDATA%\MCRA\config\settings.yaml` no primeiro arranque, a partir de um template embutido;
+- na imagem Docker do Render, o `docker/entrypoint.sh` copia o example no arranque;
 - o material de container Docker (aposentado em 21/09/2026) também fazia isso — ver `doc/legacy/`.
 
 Estrutura suportada hoje:
@@ -241,10 +213,8 @@ Campos e efeito operacional:
 \* Em dev puro (sem login), `secret_key` padrão + `users=[]` é aceito com warning.
 Em uso autenticado, é obrigatório configurar chave forte e ao menos um usuário.
 
-No aplicativo desktop os usuários da equipe (os listados em
-`config/settings.desktop.yaml`) já vêm cadastrados no instalador; as senhas são entregues pessoalmente pelo responsável técnico. O
-que segue vale para quem roda a API fora do instalador (desenvolvimento
-local), onde nenhum caminho exige gerar hash na mão:
+Com banco (`DATABASE_URL`), os usuários ficam na tabela `usuarios` e os caminhos
+abaixo gravam lá. Nenhum exige gerar hash na mão:
 
 1. **Navegador (recomendado)** — com o app no ar e nenhum usuário configurado,
    a tela de login vira "Primeiro acesso" e cria o administrador ali mesmo
@@ -272,25 +242,24 @@ Variáveis efetivamente suportadas hoje:
 | Variável | Onde funciona | Default | Efeito |
 |---|---|---|---|
 | `PORT` | mecanismo do entrypoint Docker, aposentado em 21/09/2026 — ver `doc/legacy/` | `8000` | porta do `uvicorn` no entrypoint (sem uso no fluxo atual) |
-| `RANKING_MSC_CONFIG` | API web (`app/api/deps.py::get_config_path()`) e loader Python quando `load_settings()` é chamado sem path explícito | `config/settings.yaml` | escolhe o `settings.yaml` da API (o aplicativo desktop depende disso), do uso programático sem path explícito e da CLI `scripts/benchmark.py` |
+| `RANKING_MSC_CONFIG` | API web (`app/api/deps.py::get_config_path()`) e loader Python quando `load_settings()` é chamado sem path explícito | `config/settings.yaml` | escolhe o `settings.yaml` da API do uso programático sem path explícito e da CLI `scripts/benchmark.py` |
 
 Limitações atuais de resolução de config:
 
-- `app/api/deps.py::get_config_path()` usa `RANKING_MSC_CONFIG` quando definida e, sem ela, `PROJECT_ROOT / config/settings.yaml`; é assim que o aplicativo desktop aponta a API para `%LOCALAPPDATA%\MCRA\config\settings.yaml`;
+- `app/api/deps.py::get_config_path()` usa `RANKING_MSC_CONFIG` quando definida e, sem ela, `PROJECT_ROOT / config/settings.yaml`;
 - `scripts/run_pipeline.py`, `scripts/run_batch.py` e `scripts/compare_periods.py` resolvem `config/settings.yaml` ou `--config` antes de chamar `load_settings()`;
 - `scripts/benchmark.py` chama `load_settings()` sem path explícito e, portanto, **respeita** `RANKING_MSC_CONFIG`;
 - portanto, a variável `RANKING_MSC_CONFIG` **altera** a configuração da API web e de `scripts/benchmark.py`, mas **não** o comportamento padrão dessas três CLIs operacionais;
-- para mudar a configuração da API fora do instalador (dev/self-hosted manual), edite `config/settings.yaml` na raiz do projeto; no aplicativo desktop, edite `%LOCALAPPDATA%\MCRA\config\settings.yaml`;
+- para mudar a configuração da API fora do instalador (dev/self-hosted manual), edite `config/settings.yaml` na raiz do projeto;
 - para mudar a configuração de `run_pipeline.py`, `run_batch.py` e `compare_periods.py`, use `--config /caminho/para/settings.yaml`.
 
-#### Dev vs aplicativo desktop vs Docker (aposentado)
+#### Dev vs Render
 
 | Ambiente | Como a config é resolvida | Paths de dados mais comuns | Observações |
 |---|---|---|---|
 | Dev local | `config/settings.yaml` na raiz do repo | `./data/*` | `make bootstrap` já cria tudo |
 | CLI local | `config/settings.yaml` ou `--config` | `./data/*`, `--output-dir/*` (pipeline/batch) ou diretório custom de Excel consolidado (compare) | `compare_periods` usa `--snapshots-dir`; `benchmark.py` é a exceção que respeita `RANKING_MSC_CONFIG` |
-| Aplicativo desktop | `%LOCALAPPDATA%\MCRA\config\settings.yaml`, criado pelo aplicativo no primeiro arranque (via `RANKING_MSC_CONFIG`) | `%LOCALAPPDATA%\MCRA\data\*` | sem servidor central; cada máquina tem os seus |
-| Docker Compose | `/app/config/settings.yaml` via volume | `/app/data/*` mapeado de `./data` | aposentado em 21/09/2026 — ver `doc/legacy/` |
+| Render | example copiado pelo `docker/entrypoint.sh` + `DATABASE_URL`/`MCRA_SECRET_KEY` | Supabase (disco do Render é efêmero) | desktop e Docker Compose aposentados — ver `doc/legacy/` |
 
 #### Checklist mínimo antes de distribuir uma versão
 

@@ -2,6 +2,10 @@
 
 > Publico: TI, sustentacao e responsaveis pela operacao local.
 
+> **Atenção (29/11/2026):** o aplicativo desktop citado abaixo foi aposentado (F7-09,
+> `doc/legacy/desktop-app/`). A entrega agora é web, no Render + Supabase; ver
+> `doc/2026-11-27-fase7-mcra-web-design.md`. Este documento será revisto ao fim da Fase 7.
+
 ---
 
 ## Objetivo

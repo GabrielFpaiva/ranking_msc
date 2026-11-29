@@ -8,8 +8,8 @@ certificado institucional.
 Nada aqui é usado pelo build atual. Ficam no repositório porque a decisão pode
 ser revista se a PMJP disponibilizar infraestrutura.
 
-O empacotamento vigente está em `mcra.spec`, `installer/mcra.iss` e
-`.github/workflows/release.yml`.
+O aplicativo desktop que os substituiu também foi aposentado (29/11/2026) e está em
+`desktop-app/`. A entrega vigente é web: `Dockerfile` e `render.yaml` na raiz.
 
 ## Cadeia de E2E de deploy
 
