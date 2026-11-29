@@ -1,7 +1,7 @@
 VENV := .venv/bin
 PYTHON := $(VENV)/python
 
-.PHONY: bootstrap config dirs dev-backend dev-frontend lint typecheck test frontend-lint frontend-typecheck frontend-build validate ci desktop-run desktop-build faq-html faq-gifs
+.PHONY: bootstrap config dirs dev-backend dev-frontend lint typecheck test frontend-lint frontend-typecheck frontend-build validate ci faq-html faq-gifs
 
 bootstrap:
 	python3 -m venv .venv
@@ -44,12 +44,6 @@ frontend-build:
 validate: lint typecheck test frontend-lint frontend-typecheck frontend-build
 
 ci: validate
-
-desktop-run:
-	$(PYTHON) -m desktop.launcher
-
-desktop-build:
-	pyinstaller mcra.spec --noconfirm
 
 faq-html:
 	cd scripts/demo_video && node faq_html.mjs

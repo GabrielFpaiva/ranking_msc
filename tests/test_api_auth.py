@@ -148,17 +148,6 @@ class TestLoginIgnoraCaixaEEspacos:
         finally:
             app.dependency_overrides[get_current_user] = lambda: "test-user"
 
-    def test_template_desktop_so_tem_usernames_em_minusculas(self) -> None:
-        """O template entregue grava os e-mails já normalizados."""
-        from pathlib import Path
-
-        import yaml
-
-        template = Path(__file__).resolve().parents[1] / "config" / "settings.desktop.yaml"
-        users = yaml.safe_load(template.read_text(encoding="utf-8"))["security"]["users"]
-        for user in users:
-            assert user["username"] == user["username"].strip().casefold()
-
 
 # ---------------------------------------------------------------------------
 # GET /api/auth/me

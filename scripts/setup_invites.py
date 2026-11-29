@@ -41,13 +41,9 @@ import sys
 from pathlib import Path
 
 _PROJECT_ROOT = Path(__file__).resolve().parents[1]
-# A raiz do repositório entra no path (não só src/): `desktop.bootstrap` só é
-# importável por ela quando o script roda à mão, fora do pytest.
-for _entry in (_PROJECT_ROOT, _PROJECT_ROOT / "src"):
-    if str(_entry) not in sys.path:
-        sys.path.insert(0, str(_entry))
-
-from desktop.bootstrap import data_home  # noqa: E402
+_SRC = _PROJECT_ROOT / "src"
+if str(_SRC) not in sys.path:
+    sys.path.insert(0, str(_SRC))
 
 from ranking_msc.exceptions import ConfigError, InviteError  # noqa: E402
 from ranking_msc.services.invites import (  # noqa: E402
@@ -71,6 +67,12 @@ _HTTPS_PREFIX = "https://"
 # entre aspas duplas ou simples, ou puro; o que sobra da linha (espaços e comentário)
 # é preservado.
 _VALUE_RE = r"""(?P<value>"(?:[^"\\]|\\.)*"|'(?:[^']|'')*'|[^#\s]*)"""
+
+
+def data_home() -> Path:
+    """Pasta de dados do MCRA: ``%LOCALAPPDATA%\\MCRA`` no Windows, ``~/.local/share/MCRA`` fora."""
+    base = os.environ.get("LOCALAPPDATA")
+    return Path(base) / "MCRA" if base else Path.home() / ".local" / "share" / "MCRA"
 
 
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
