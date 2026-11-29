@@ -13,6 +13,7 @@ import type {
   Heatmap,
   LogPage,
   PendenciasPage,
+  Previa,
   Recommendations,
   Rule,
   RuleDetail,
@@ -49,6 +50,20 @@ class ApiError extends Error {
       case 500: return 'Erro interno do servidor. Tente novamente mais tarde.';
       default:  return this.detail || 'Erro inesperado. Tente novamente.';
     }
+  }
+}
+
+/** 409 do /api/run: já existe prévia do mês; a tela pede confirmação e reenvia. */
+class PreviaExistenteError extends Error {
+  competencia: string;
+  enviadoPor: string | null;
+  enviadoEm: string | null;
+
+  constructor(competencia: string, enviadoPor: string | null, enviadoEm: string | null) {
+    super(`Já existe prévia de ${competencia}.`);
+    this.competencia = competencia;
+    this.enviadoPor = enviadoPor;
+    this.enviadoEm = enviadoEm;
   }
 }
 
@@ -212,12 +227,37 @@ export const api = {
   competencias: (siconfi?: string): Promise<Competencia[]> =>
     fetchAuth(`${BASE}/competencias${qs({ siconfi })}`).then((r) => jsonOrThrow<Competencia[]>(r)),
 
-  run: (file: File): Promise<RunSummary> => {
+  run: async (
+    file: File,
+    opts: { ano?: number; mes?: number; substituir?: boolean } = {},
+  ): Promise<RunSummary> => {
     const form = new FormData();
     form.append('file', file);
-    return fetchAuth(`${BASE}/run`, { method: 'POST', body: form }).then((r) =>
-      jsonOrThrow<RunSummary>(r),
-    );
+    if (opts.ano !== undefined) form.append('ano', String(opts.ano));
+    if (opts.mes !== undefined) form.append('mes', String(opts.mes));
+    if (opts.substituir) form.append('substituir', 'true');
+    const res = await fetchAuth(`${BASE}/run`, { method: 'POST', body: form });
+    if (res.status === 409) {
+      const body = (await res.clone().json().catch(() => ({}))) as {
+        detail?: { codigo?: string; competencia?: string; enviado_por?: string | null; enviado_em?: string | null };
+      };
+      const d = body.detail;
+      if (d && typeof d === 'object' && d.codigo === 'previa_existente') {
+        throw new PreviaExistenteError(d.competencia ?? '', d.enviado_por ?? null, d.enviado_em ?? null);
+      }
+    }
+    return jsonOrThrow<RunSummary>(res);
+  },
+
+  previa: async (siconfi: string, competencia: string): Promise<Previa | null> => {
+    const res = await fetchAuth(`${BASE}/previa${qs({ siconfi, competencia })}`);
+    if (res.status === 404) return null;
+    return jsonOrThrow<Previa>(res);
+  },
+
+  deletePrevia: async (siconfi: string, competencia: string): Promise<void> => {
+    const res = await fetchAuth(`${BASE}/previa${qs({ siconfi, competencia })}`, { method: 'DELETE' });
+    if (!res.ok) throw new ApiError(res.status, (await extractDetail(res)) ?? res.statusText);
   },
 
   score: (siconfi: string, competencia: string): Promise<Score> =>
@@ -435,4 +475,4 @@ export const api = {
   },
 };
 
-export { ApiError };
+export { ApiError, PreviaExistenteError };

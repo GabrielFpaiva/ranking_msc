@@ -100,6 +100,11 @@ Render não liberaria o deploy. `/api/health` faz `select 1` e responde `db: ok|
   do CSV e recusa se não bater. Se já existe prévia do mesmo mês/ano, avisa ("já existe
   prévia de 10/2026 enviada por X em dd/mm, substituir?") e substitui. Grava quem e quando.
   Pode ser apagada. O registro de envio/substituição/exclusão fica no histórico.
+  **Feito na F7-10 (29/11/2026):** `/api/run` recebe `ano`/`mes`/`substituir`; 400 se o mês
+  não bate com o CSV, 409 `codigo=previa_existente` (quem/quando) até confirmar.
+  `GET`/`DELETE /api/previa`. `registros_envio` grava envio, substituição e exclusão. O CSV
+  original no Storage **não** foi feito: falta a chave `service_role` (o motor só precisa da
+  matriz normalizada, que já fica no Postgres).
 - **Homologada:** puxada da API do SICONFI (`apidatalake.tesouro.gov.br`, endpoints
   `msc_patrimonial`, `msc_orcamentaria`, `msc_controle`) e convertida para o schema
   `FACT_MSC_COLUMNS`. Mesmas regras rodam nela. Não se apaga (voltaria na próxima busca).

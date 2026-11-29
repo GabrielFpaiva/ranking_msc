@@ -146,3 +146,60 @@ class TestRunEndpoint:
 
         assert response.status_code == 409
         assert "em andamento" in response.json()["detail"]
+
+
+class TestPreviaDoMes:
+    """F7-10: ano/mês conferidos com o CSV, aviso de prévia existente, consulta e exclusão."""
+
+    def _enviar(self, client: TestClient, **form: str) -> object:
+        """POST /api/run com o CSV mínimo (11/2025) e os campos de formulário dados."""
+        return client.post(
+            "/api/run",
+            files={"file": ("msc.csv", _build_msc_csv_bytes(), "text/csv")},
+            data=form,
+        )
+
+    def test_mes_escolhido_diferente_do_csv_retorna_400(
+        self, isolated_dirs: tuple[Path, Path]
+    ) -> None:
+        """Escolheu 10/2025 mas o CSV é de 11/2025 → 400 e nada gravado."""
+        snapshots, _ = isolated_dirs
+        client = TestClient(app)
+        response = self._enviar(client, ano="2025", mes="10")
+        assert response.status_code == 400
+        assert "2025-11" in response.json()["detail"]
+        assert not (snapshots / "2507507EX").exists()
+
+    def test_segundo_envio_pede_confirmacao_e_substituir_troca(
+        self, isolated_dirs: tuple[Path, Path]
+    ) -> None:
+        """Mês já enviado → 409 com quem enviou; com substituir=true roda de novo."""
+        client = TestClient(app)
+        assert self._enviar(client, ano="2025", mes="11").status_code == 200
+
+        conflito = self._enviar(client, ano="2025", mes="11")
+        assert conflito.status_code == 409
+        detail = conflito.json()["detail"]
+        assert detail["codigo"] == "previa_existente"
+        assert detail["competencia"] == "2025-11"
+        assert detail["enviado_por"] == "test-user"
+        assert detail["enviado_em"]
+
+        assert self._enviar(client, ano="2025", mes="11", substituir="true").status_code == 200
+
+    def test_consulta_e_exclusao_da_previa(self, isolated_dirs: tuple[Path, Path]) -> None:
+        """GET devolve quem enviou; DELETE apaga; depois os dois dão 404."""
+        client = TestClient(app)
+        params = {"siconfi": "2507507EX", "competencia": "2025-11"}
+        assert client.get("/api/previa", params=params).status_code == 404
+        assert self._enviar(client).status_code == 200
+
+        previa = client.get("/api/previa", params=params)
+        assert previa.status_code == 200
+        assert previa.json()["enviado_por"] == "test-user"
+
+        assert client.delete("/api/previa", params=params).status_code == 204
+        assert client.get("/api/previa", params=params).status_code == 404
+        assert client.delete("/api/previa", params=params).status_code == 404
+        assert client.get("/api/competencias").json() == []
+        assert self._enviar(client).status_code == 200  # apagada não pede confirmação

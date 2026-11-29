@@ -197,3 +197,39 @@ def test_postgres_substituir_previa_apaga_execucao_e_competencia_invalida(pg_url
     assert store.load_msc(ref).empty
     with pytest.raises(SnapshotError, match="Competência inválida"):
         store.save_msc(MatrizRef(SICONFI, "2025-14"), sem_linhas, usuario="ana")
+
+
+def test_parquet_store_envio_e_exclusao(tmp_path: Path) -> None:
+    """save_msc grava quem enviou; delete_msc apaga a competência inteira."""
+    store = ParquetStore(tmp_path)
+    ref = MatrizRef(SICONFI, "2025-12")
+    assert store.load_envio(ref) is None
+    store.save_msc(ref, pd.DataFrame({"conta_contabil": ["1"]}), usuario="ana")
+    store.save_resultado(ref, _pendencias(1), _execucao(["R082"]))
+    envio = store.load_envio(ref)
+    assert envio is not None and envio.enviado_por == "ana" and envio.enviado_em is not None
+    assert store.delete_msc(ref, usuario="bia") is True
+    assert store.load_envio(ref) is None and store.list_refs() == []
+    assert store.delete_msc(ref, usuario="bia") is False
+
+
+@precisa_banco
+def test_postgres_envio_substituicao_e_exclusao_ficam_registrados(pg_url: str) -> None:
+    """Envio, substituição e exclusão viram linhas em registros_envio; o score fica."""
+    store = PostgresStore(pg_url)
+    ref = MatrizRef(SICONFI, "2025-12")
+    sem_linhas = pd.DataFrame(columns=["conta_contabil"])
+    assert store.load_envio(ref) is None
+    store.save_msc(ref, sem_linhas, usuario="ana")
+    store.save_resultado(ref, _pendencias(1), _execucao(["R082"]))
+    store.save_msc(ref, sem_linhas, usuario="bia")
+    envio = store.load_envio(ref)
+    assert envio is not None and envio.enviado_por == "bia" and envio.enviado_em is not None
+
+    assert store.delete_msc(ref, usuario="caio") is True
+    assert store.load_envio(ref) is None
+    assert store.delete_msc(ref, usuario="caio") is False
+    with psycopg.connect(pg_url) as conn:
+        acoes = conn.execute("select acao, usuario from registros_envio order by id").fetchall()
+        assert acoes == [("envio", "ana"), ("substituicao", "bia"), ("exclusao", "caio")]
+        assert conn.execute("select count(*) from historico_score").fetchone() == (1,)

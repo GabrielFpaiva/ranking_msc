@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 
-import { ApiError, api } from '../api/client';
+import { ApiError, PreviaExistenteError, api } from '../api/client';
 import { DimTag } from '../components/DimTag';
 import { ScoreBadge } from '../components/ScoreBadge';
 import { Sev } from '../components/Sev';
@@ -9,10 +9,35 @@ import { UploadDrop } from '../components/UploadDrop';
 import { ScoreChart } from '../components/charts/ScoreChart';
 import { useDrawer } from '../store/useDrawer';
 import { useMCRA } from '../store/useMCRA';
-import type { RunSummary, ScoreHistory, Summary } from '../types';
+import type { Previa, RunSummary, ScoreHistory, Summary } from '../types';
+
+const MESES = [
+  'Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho', 'Julho', 'Agosto',
+  'Setembro', 'Outubro', 'Novembro', 'Dezembro', 'Encerramento (13)',
+];
+
+/** "2025-11" → "11/2025". */
+function mesAno(competencia: string): string {
+  const [ano, mes] = competencia.split('-');
+  return `${mes}/${ano}`;
+}
+
+function quando(iso: string | null): string {
+  return iso ? new Date(iso).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' }) : 'data desconhecida';
+}
+
+/** Mês anterior ao de hoje: é a prévia que a equipe costuma testar. */
+function mesPadrao(): { ano: number; mes: number } {
+  const hoje = new Date();
+  const anterior = new Date(hoje.getFullYear(), hoje.getMonth() - 1, 1);
+  return { ano: anterior.getFullYear(), mes: anterior.getMonth() + 1 };
+}
 
 export function Home() {
-  const { siconfi, competencia, lastRun, setLastRun } = useMCRA();
+  const { siconfi, competencia, lastRun, setLastRun, setCurrent, reset } = useMCRA();
+  const [{ ano, mes }, setEscolha] = useState(mesPadrao);
+  const [previa, setPrevia] = useState<Previa | null>(null);
+  const [apagando, setApagando] = useState(false);
   const { openRule } = useDrawer();
   const navigate = useNavigate();
   const [history, setHistory] = useState<ScoreHistory | null>(null);
@@ -45,6 +70,25 @@ export function Home() {
   }, [siconfi, competencia]);
 
   useEffect(() => {
+    if (!siconfi || !competencia) {
+      setPrevia(null);
+      return;
+    }
+    let cancelled = false;
+    api
+      .previa(siconfi, competencia)
+      .then((data) => {
+        if (!cancelled) setPrevia(data);
+      })
+      .catch(() => {
+        if (!cancelled) setPrevia(null);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [siconfi, competencia, run?.execucao_id]);
+
+  useEffect(() => {
     if (!siconfi) return;
     let cancelled = false;
     api
@@ -67,9 +111,42 @@ export function Home() {
   }, [siconfi, run?.execucao_id]);
 
   async function handleFile(file: File): Promise<void> {
-    const summary = await api.run(file);
+    let summary: RunSummary;
+    try {
+      try {
+        summary = await api.run(file, { ano, mes });
+      } catch (err) {
+        if (!(err instanceof PreviaExistenteError)) throw err;
+        const ok = window.confirm(
+          `Já existe prévia de ${mesAno(err.competencia)} enviada por ${err.enviadoPor ?? 'alguém'} ` +
+            `em ${quando(err.enviadoEm)}. Substituir?`,
+        );
+        if (!ok) return;
+        summary = await api.run(file, { ano, mes, substituir: true });
+      }
+    } catch (err) {
+      throw err instanceof ApiError ? new Error(err.userMessage) : err;
+    }
     setRun(summary);
     setLastRun(summary);
+  }
+
+  async function apagarPrevia(): Promise<void> {
+    if (!siconfi || !competencia || apagando) return;
+    if (!window.confirm(`Apagar a prévia de ${mesAno(competencia)}? As pendências do mês somem junto.`)) return;
+    setApagando(true);
+    try {
+      await api.deletePrevia(siconfi, competencia);
+      setPrevia(null);
+      setRun(null);
+      const restantes = await api.competencias(siconfi);
+      if (restantes.length > 0) setCurrent(siconfi, restantes[0].competencia);
+      else reset();
+    } catch (err) {
+      window.alert(err instanceof ApiError ? err.userMessage : 'Não foi possível apagar a prévia.');
+    } finally {
+      setApagando(false);
+    }
   }
 
   return (
@@ -82,7 +159,49 @@ export function Home() {
               <h2 className="samid-card-title">Nova execução</h2>
             </div>
           </div>
+          <div className="samid-compare-pickers" style={{ marginBottom: 12 }}>
+            <label>
+              <div className="samid-eyebrow">Mês</div>
+              <select
+                className="samid-select"
+                value={mes}
+                onChange={(e) => setEscolha({ ano, mes: Number(e.target.value) })}
+              >
+                {MESES.map((nome, i) => (
+                  <option key={nome} value={i + 1}>
+                    {nome}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label>
+              <div className="samid-eyebrow">Ano</div>
+              <input
+                className="samid-input"
+                type="number"
+                min={2000}
+                max={2100}
+                value={ano}
+                onChange={(e) => setEscolha({ ano: Number(e.target.value), mes })}
+                style={{ width: 96 }}
+              />
+            </label>
+          </div>
           <UploadDrop onFile={handleFile} />
+          {previa && (
+            <div className="samid-muted" style={{ marginTop: 12 }}>
+              Prévia de {mesAno(previa.competencia)} enviada por {previa.enviado_por ?? '—'} em{' '}
+              {quando(previa.enviado_em)}.{' '}
+              <button
+                type="button"
+                className="samid-btn samid-btn-ghost"
+                onClick={() => void apagarPrevia()}
+                disabled={apagando}
+              >
+                {apagando ? 'Apagando...' : 'Apagar prévia'}
+              </button>
+            </div>
+          )}
           {run && run.competencia === competencia && (
             <>
               <div className="samid-kv" style={{ marginTop: 16 }}>

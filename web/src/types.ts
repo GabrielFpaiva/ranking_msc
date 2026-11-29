@@ -46,6 +46,14 @@ export interface Competencia {
   has_resultado: boolean;
 }
 
+/** Prévia gravada do mês: quem enviou e quando (nulos em dado antigo). */
+export interface Previa {
+  siconfi: string;
+  competencia: string;
+  enviado_por: string | null;
+  enviado_em: string | null;
+}
+
 export interface RunSummary {
   execucao_id: string;
   siconfi: string;
