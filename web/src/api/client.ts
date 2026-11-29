@@ -278,10 +278,14 @@ export const api = {
   score: (siconfi: string, competencia: string): Promise<Score> =>
     fetchAuth(`${BASE}/score${qs({ siconfi, competencia })}`).then((r) => jsonOrThrow<Score>(r)),
 
-  summary: (siconfi: string, competencia: string): Promise<Summary> =>
-    fetchAuth(`${BASE}/summary${qs({ siconfi, competencia })}`).then((r) =>
-      jsonOrThrow<Summary>(r),
-    ),
+  summary: (
+    siconfi: string,
+    competencia: string,
+    origem: 'previa' | 'homologada' = 'previa',
+  ): Promise<Summary> =>
+    fetchAuth(
+      `${BASE}/summary${qs({ siconfi, competencia, origem: origem === 'previa' ? undefined : origem })}`,
+    ).then((r) => jsonOrThrow<Summary>(r)),
 
   scoreHistory: (siconfi: string, meses = 6): Promise<ScoreHistory> =>
     fetchAuth(`${BASE}/score-history${qs({ siconfi, meses })}`).then((r) =>

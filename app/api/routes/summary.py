@@ -8,6 +8,8 @@ persistida, para a Home refletir a competência ativa sem um novo POST /api/run.
 
 from __future__ import annotations
 
+from typing import Literal
+
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 
 from app.api.deps import get_current_user, get_settings, get_store
@@ -37,9 +39,10 @@ router = APIRouter(
 def get_summary(
     siconfi: str = Query(..., description="Código SICONFI do ente", pattern=r"^[a-zA-Z0-9_-]+$"),
     competencia: str = Query(..., description="YYYY-MM", pattern=r"^[0-9]{4}-[0-9]{2}$"),
+    origem: Literal["previa", "homologada"] = Query("previa", description="Qual matriz"),
 ) -> SummaryOut:
     """Lê o snapshot e devolve score, total de pendências e top 8 regras."""
-    store, ref = get_store(), MatrizRef(siconfi, competencia)
+    store, ref = get_store(), MatrizRef(siconfi, competencia, origem)
     try:
         pendencias = store.load_resultado(ref)
     except SnapshotNotFoundError as exc:
