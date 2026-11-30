@@ -111,6 +111,11 @@ rules:
     - "R104"
     - "R105"
     - "R106"
+    - "R107"
+    - "R108"
+    - "R109"
+    - "R110"
+    - "R111"
   fail_fast: false                    # true = para ao primeiro ERRO
 
 security:
