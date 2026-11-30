@@ -8,6 +8,7 @@ import { ApiError, api } from '../api/client';
 import { ScoreBadge } from '../components/ScoreBadge';
 import { useMCRA } from '../store/useMCRA';
 import type { Previa, Summary } from '../types';
+import { mesAno, quando } from '../format';
 
 type Origem = 'previa' | 'homologada';
 
@@ -19,15 +20,6 @@ interface Lado {
 const VAZIO: Lado = { resumo: null, envio: null };
 
 /** "2025-11" → "11/2025". */
-function mesAno(competencia: string): string {
-  const [ano, mes] = competencia.split('-');
-  return `${mes}/${ano}`;
-}
-
-function quando(iso: string | null): string {
-  return iso ? new Date(iso).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' }) : 'data desconhecida';
-}
-
 async function carregar(siconfi: string, competencia: string, origem: Origem): Promise<Lado> {
   const envio = origem === 'previa' ? api.previa(siconfi, competencia) : api.homologada(siconfi, competencia);
   const resumo = api.summary(siconfi, competencia, origem).catch(() => null);

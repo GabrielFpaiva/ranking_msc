@@ -15,7 +15,7 @@ import json
 import re
 import shutil
 from dataclasses import dataclass, field
-from datetime import datetime
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any, Protocol
 
@@ -73,6 +73,17 @@ class ExecucaoRegistro:
 
 
 @dataclass(frozen=True)
+class PontoScore:
+    """Último score de uma matriz (mês × origem) no histórico (F7-17)."""
+
+    competencia: str
+    origem: str
+    pontuacao: float
+    banda: str
+    calculado_em: datetime
+
+
+@dataclass(frozen=True)
 class EnvioInfo:
     """Quem enviou a matriz e quando (``None`` em dados antigos, sem esse registro)."""
 
@@ -124,6 +135,12 @@ class SnapshotStore(Protocol):
 
     def list_envios(self, siconfi: str, limite: int = 50) -> list[RegistroEnvio]:
         """Histórico de envios do ente, mais recente primeiro."""
+
+    def list_historico_score(self, siconfi: str) -> list[PontoScore]:
+        """Último score de cada mês × origem do ente, por competência.
+
+        Sobrevive à prévia apagada.
+        """
 
     def list_dispensadas(self) -> list[Dispensada]:
         """Pendências dispensadas, mais recente primeiro."""
@@ -294,6 +311,28 @@ class ParquetStore:
         base = self._dir(ref)
         write_snapshot_atomic(pendencias, ref.competencia, base_dir=base, label="resultado_regras")
         write_scoring_metadata(execucao.regras_executadas, ref.competencia, base_dir=base)
+        historico = self.base_dir / ref.siconfi / "historico_score.jsonl"
+        with historico.open("a", encoding="utf-8") as f:
+            f.write(json.dumps({
+                "competencia": ref.competencia, "origem": ref.origem,
+                "pontuacao": execucao.pontuacao, "banda": execucao.banda,
+                "calculado_em": datetime.now(UTC).isoformat(),
+            }) + "\n")
+
+    def list_historico_score(self, siconfi: str) -> list[PontoScore]:
+        """Lê o historico_score.jsonl do ente; a última linha de cada mês × origem vence."""
+        path = self.base_dir / siconfi / "historico_score.jsonl"
+        if not path.exists():
+            return []
+        ultimos: dict[tuple[str, str], PontoScore] = {}
+        for texto in path.read_text(encoding="utf-8").splitlines():
+            if texto:
+                d = json.loads(texto)
+                ultimos[(d["competencia"], d["origem"])] = PontoScore(
+                    d["competencia"], d["origem"], float(d["pontuacao"]), d["banda"],
+                    datetime.fromisoformat(d["calculado_em"]),
+                )
+        return sorted(ultimos.values(), key=lambda p: (p.competencia, p.origem))
 
     def load_resultado(self, ref: MatrizRef) -> pd.DataFrame:
         """Lê resultado_regras.parquet."""
@@ -404,6 +443,17 @@ class PostgresStore:
             if apagada:
                 self._registrar(conn, ref, "exclusao", usuario)
         return bool(apagada)
+
+    def list_historico_score(self, siconfi: str) -> list[PontoScore]:
+        """Última linha de historico_score por mês × origem."""
+        with connect(self._url) as conn:
+            linhas = conn.execute(
+                "select distinct on (competencia, origem) competencia, origem, pontuacao,"
+                " banda, calculado_em from historico_score where siconfi = %s"
+                " order by competencia, origem, calculado_em desc, id desc",
+                (siconfi,),
+            ).fetchall()
+        return [PontoScore(c, o, float(p), b, em) for c, o, p, b, em in linhas]
 
     def list_envios(self, siconfi: str, limite: int = 50) -> list[RegistroEnvio]:
         """Linhas de registros_envio do ente, mais recente primeiro."""

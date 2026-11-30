@@ -36,6 +36,20 @@ export interface Summary {
   score_ajustado: Score | null;
 }
 
+/** Último score calculado de uma matriz (F7-17). */
+export interface ScoreMes {
+  pontuacao: number;
+  banda: Banda;
+  calculado_em: string;
+}
+
+/** Um mês do histórico: prévia e homologada (null quando não houve). */
+export interface HistoricoMes {
+  competencia: string;
+  previa: ScoreMes | null;
+  homologada: ScoreMes | null;
+}
+
 /** Linha do balancete (F7-16): saldos devedor − credor (negativo = credor). */
 export interface LinhaBalancete {
   conta_contabil: string;

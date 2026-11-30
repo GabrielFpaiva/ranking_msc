@@ -10,6 +10,7 @@ import { ScoreChart } from '../components/charts/ScoreChart';
 import { useDrawer } from '../store/useDrawer';
 import { useMCRA } from '../store/useMCRA';
 import type { Previa, RegistroEnvio, RunSummary, ScoreHistory, Summary } from '../types';
+import { mesAno, quando } from '../format';
 
 const MESES = [
   'Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho', 'Julho', 'Agosto',
@@ -17,15 +18,6 @@ const MESES = [
 ];
 
 /** "2025-11" → "11/2025". */
-function mesAno(competencia: string): string {
-  const [ano, mes] = competencia.split('-');
-  return `${mes}/${ano}`;
-}
-
-function quando(iso: string | null): string {
-  return iso ? new Date(iso).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' }) : 'data desconhecida';
-}
-
 const ACOES: Record<RegistroEnvio['acao'], string> = {
   envio: 'Envio',
   substituicao: 'Substituição',

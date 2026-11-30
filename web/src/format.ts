@@ -326,3 +326,14 @@ export function descricaoJanela(escala: EscalaUso, ref: string): string {
   // escala === 'mes'
   return `${MESES_POR_EXTENSO[data.getMonth()]} ${data.getFullYear()}`;
 }
+
+/** "2025-11" → "11/2025" (mês 13 = encerramento). */
+export function mesAno(competencia: string): string {
+  const [ano, mes] = competencia.split('-');
+  return `${mes}/${ano}`;
+}
+
+/** Data e hora curtas em pt-BR; null vira "data desconhecida". */
+export function quando(iso: string | null): string {
+  return iso ? new Date(iso).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' }) : 'data desconhecida';
+}

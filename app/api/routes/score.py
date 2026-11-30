@@ -13,8 +13,10 @@ from fastapi import APIRouter, Depends, HTTPException, Query, status
 from app.api.deps import get_current_user, get_settings, get_store
 from app.api.schemas import (
     DimensionScoreOut,
+    HistoricoMesOut,
     ScoreHistoryOut,
     ScoreHistoryPointOut,
+    ScoreMesOut,
     ScoreOut,
 )
 from ranking_msc.engine.compare_periods import compare_periods
@@ -101,3 +103,24 @@ def get_score_history(
     ][-meses:]
 
     return ScoreHistoryOut(siconfi=siconfi, points=points)
+
+
+@router.get(
+    "/historico-score",
+    response_model=list[HistoricoMesOut],
+    summary="Nosso score de cada mês, prévia e homologada (F7-17)",
+)
+def get_historico_score(
+    siconfi: str = Query(..., description="Código SICONFI do ente", pattern=r"^[a-zA-Z0-9_-]+$"),
+) -> list[HistoricoMesOut]:
+    """Último score de cada mês × origem, do mais recente para o mais antigo.
+
+    Vem do histórico gravado a cada execução: o mês continua aqui mesmo se a prévia foi apagada.
+    """
+    meses: dict[str, HistoricoMesOut] = {}
+    for ponto in get_store().list_historico_score(siconfi):
+        mes = meses.setdefault(ponto.competencia, HistoricoMesOut(competencia=ponto.competencia))
+        setattr(mes, ponto.origem, ScoreMesOut(
+            pontuacao=ponto.pontuacao, banda=ponto.banda, calculado_em=ponto.calculado_em,
+        ))
+    return sorted(meses.values(), key=lambda m: m.competencia, reverse=True)
