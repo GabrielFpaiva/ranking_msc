@@ -36,6 +36,26 @@ export interface Summary {
   score_ajustado: Score | null;
 }
 
+/** Linha do balancete (F7-16): saldos devedor − credor (negativo = credor). */
+export interface LinhaBalancete {
+  conta_contabil: string;
+  titulo: string;
+  nivel: 'classe' | 'grupo' | 'conta';
+  saldo_inicial: number;
+  debito: number;
+  credito: number;
+  saldo_final: number;
+  pendencias: number;
+}
+
+export interface Balancete {
+  siconfi: string;
+  competencia: string;
+  origem: 'previa' | 'homologada';
+  contas: LinhaBalancete[];
+  totais: LinhaBalancete[];
+}
+
 /** Pendência dispensada pela equipe (F7-14): regra + conta, vale para sempre. */
 export interface Dispensada {
   regra_id: string;

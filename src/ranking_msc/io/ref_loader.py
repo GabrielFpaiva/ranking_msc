@@ -454,6 +454,36 @@ def clear_all_caches() -> None:
 # ---------------------------------------------------------------------------
 
 
+_PCASP_TITULOS_FILE_NAME = "pcasp_titulos.csv"
+_CACHE_PCASP_TITULOS: dict[Path, pd.DataFrame] = {}
+
+
+def load_pcasp_titulos(ref_dir: str | Path = "ref") -> pd.DataFrame:
+    """Carrega o título de cada conta do PCASP Estendido com cache em memória.
+
+    O CSV foi extraído da aba ``PcaspEstendido2026`` do Anexo II da Portaria STN 642
+    (``ref/2026_Anexo_II_Portaria_STN_642_Leiaute_MSC.xlsx``), colunas CONTA e TÍTULO.
+
+    Args:
+        ref_dir: diretório de referência contendo ``pcasp_titulos.csv``.
+
+    Returns:
+        DataFrame com ``conta_contabil`` (9 dígitos) e ``titulo``.
+
+    Raises:
+        ConfigError: se o arquivo estiver ausente/inválido.
+    """
+    path = _resolve_reference_path(ref_dir, _PCASP_TITULOS_FILE_NAME)
+    if path not in _CACHE_PCASP_TITULOS:
+        df = _read_reference_csv(path, required_columns=["conta_contabil", "titulo"])
+        df = df.assign(
+            conta_contabil=df["conta_contabil"].str.strip(), titulo=df["titulo"].str.strip()
+        )
+        _CACHE_PCASP_TITULOS[path] = df
+        logger.debug("pcasp_titulos carregada: %d contas", len(df))
+    return _CACHE_PCASP_TITULOS[path].copy()
+
+
 _DE_PARA_FILE_NAME = "de_para_verificacoes.csv"
 _DIMENSAO_OFICIAL = {"DI": "D1", "DII": "D2", "DIII": "D3", "DIV": "D4"}
 _CACHE_DE_PARA: dict[Path, dict[str, list[tuple[str, str]]]] = {}

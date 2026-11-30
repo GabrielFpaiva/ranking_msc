@@ -733,3 +733,99 @@ def derive_recommendations(
         )
 
     return items
+
+
+# ---------------------------------------------------------------------------
+# Balancete (F7-16)
+# ---------------------------------------------------------------------------
+
+
+@dataclass(frozen=True)
+class LinhaBalancete:
+    """Uma conta (ou o total de uma classe/grupo) no balancete.
+
+    Saldos são devedor − credor: positivo = saldo devedor, negativo = credor.
+    """
+
+    conta_contabil: str
+    titulo: str
+    nivel: str                    # "classe" | "grupo" | "conta"
+    saldo_inicial: float
+    debito: float                 # movimento devedor do período
+    credito: float                # movimento credor do período
+    saldo_final: float
+    pendencias: int = 0
+
+
+@dataclass(frozen=True)
+class Balancete:
+    """Contas da matriz agregadas (uma linha por conta) e os totais por classe e grupo."""
+
+    contas: list[LinhaBalancete]
+    totais: list[LinhaBalancete]
+
+
+def balancete(
+    store: SnapshotStore, ref: MatrizRef, titulos: pd.DataFrame
+) -> Balancete:
+    """Monta o balancete da matriz: soma as linhas de cada conta (uma por combinação de IC).
+
+    Args:
+        store: armazenamento de snapshots.
+        ref: matriz (ente × competência × origem).
+        titulos: ``load_pcasp_titulos()`` (``conta_contabil``, ``titulo``).
+
+    Returns:
+        Balancete com as contas em ordem e os totais por classe (1º dígito) e grupo (2).
+
+    Raises:
+        SnapshotNotFoundError: se a matriz não existe.
+    """
+    df = store.load_msc(ref)
+    titulo = dict(zip(titulos["conta_contabil"], titulos["titulo"], strict=True))
+    try:
+        pend = store.load_resultado(ref)
+        contagem = pend["conta_contabil"].fillna("").astype(str).value_counts()
+        por_conta: dict[str, int] = {str(c): int(n) for c, n in contagem.items()}
+    except SnapshotNotFoundError:
+        por_conta = {}
+
+    somas = (
+        df.assign(conta_contabil=df["conta_contabil"].astype(str))
+        .groupby("conta_contabil", sort=True)[[
+            "saldo_inicial_debito", "saldo_inicial_credito", "movimento_debito",
+            "movimento_credito", "saldo_final_debito", "saldo_final_credito",
+        ]]
+        .sum()
+    )
+    somas = somas.assign(
+        si=somas["saldo_inicial_debito"] - somas["saldo_inicial_credito"],
+        sf=somas["saldo_final_debito"] - somas["saldo_final_credito"],
+    )
+
+    contas = [
+        LinhaBalancete(
+            conta_contabil=str(conta), titulo=titulo.get(str(conta), ""), nivel="conta",
+            saldo_inicial=float(r.si), debito=float(r.movimento_debito),
+            credito=float(r.movimento_credito), saldo_final=float(r.sf),
+            pendencias=por_conta.get(str(conta), 0),
+        )
+        for conta, r in somas.iterrows()
+    ]
+
+    totais: list[LinhaBalancete] = []
+    for nivel, digitos in (("classe", 1), ("grupo", 2)):
+        grupos = somas.groupby(somas.index.str[:digitos])[["si", "movimento_debito",
+                                                          "movimento_credito", "sf"]].sum()
+        for prefixo, r in grupos.iterrows():
+            codigo = str(prefixo).ljust(9, "0")
+            totais.append(LinhaBalancete(
+                conta_contabil=codigo, titulo=titulo.get(codigo, ""), nivel=nivel,
+                saldo_inicial=float(r.si), debito=float(r.movimento_debito),
+                credito=float(r.movimento_credito), saldo_final=float(r.sf),
+                pendencias=sum(
+                    n for c, n in por_conta.items() if c.startswith(str(prefixo))
+                ),
+            ))
+    totais.sort(key=lambda t: (t.conta_contabil, t.nivel != "classe"))
+    return Balancete(contas=contas, totais=totais)
