@@ -30,7 +30,7 @@ D1_00033;DI;MSC;Envio de MSCs com contas de despesa orçamentária sem o detalha
 D1_00034;DI;MSC;Envio de MSC com contas de VPD com saldo invertido incorretamente;so_msc;R032;total;;R032 não exclui a MSC de encerramento: pode sinalizar a mais no mês 13.
 D1_00035;DI;MSC;Envio de MSC com contas de VPA com saldo invertido incorretamente;so_msc;R032;total;;R032 não exclui a MSC de encerramento: pode sinalizar a mais no mês 13.
 D1_00036;DI;MSC;Envio de MSC encerramento com saldo final nas contas VPA e VPD;so_msc;R069;total;;
-D1_00037;DI;MSC;Quantidade de MSC de estados e municípios com fontes de recursos da União;so_msc;;nenhuma;;R024 aceita fontes da União (000 a 499) em município: a tabela FR traz os códigos de todas as esferas.
+D1_00037;DI;MSC;Quantidade de MSC de estados e municípios com fontes de recursos da União;so_msc;R116;total;;R024 aceita fontes da União (000 a 499) em município: a tabela FR traz os códigos de todas as esferas.
 D1_00038;DI;MSC;Quantidade de MSC com contas de previsão e execução orçamentária com saldos invertidos.;so_msc;R032;total;;
 D1_00039;DI;MSC;Verifica se há despesas orçamentárias registradas indevidamente com o primeiro dígito “9” (recursos condicionados) na codificação de fontes.;so_msc;R100;total;;"R048 aceita FR com 1º dígito 9; a oficial penaliza 9 em despesa orçamentária."
 D1_00040;DI;MSC;Verifica se há receitas orçamentárias registradas indevidamente com o primeiro dígito “9” (recursos condicionados) na codificação de fontes.;so_msc;R101;total;;"R048 aceita FR com 1º dígito 9; a oficial penaliza 9 em receita orçamentária."
@@ -101,11 +101,11 @@ D2_00082;DII;MSC;Verifica se houve movimentação mensal nas contas patrimoniais
 D2_00083;DII;MSC;Verifica o cumprimento das regras de integridade de DDR;so_msc;R052;parcial;;"R052 compara classe 7 x classe 8 inteiras; a oficial compara 721 x 821 (DDR)."
 D2_00084;DII;MSC DCA;Avalia se a soma total de passivo financeiro e permanente da DCA é maior ou igual ao total da soma do passivo circulante e não circulante na MSC de dezembro.;cruzamento;;nenhuma;S;Cruza a MSC com DCA/RREO/RGF.
 D2_00085;DII;DCA;Avalia se o total da soma do passivo financeiro e permanente na DCA é maior ou igual ao total de passivo circulante e passivo não circulante na DCA.;sem_msc;;nao_se_aplica;S;Não usa a MSC.
-D2_00086;DII;MSC;Verifica se houve reconhecimento de VPD com material de consumo em todos os meses.;so_msc;;nenhuma;;VPD de material de consumo em todos os meses.
-D2_00087;DII;MSC;Verifica se houve reconhecimento de VPD com serviços em todos os meses.;so_msc;;nenhuma;;VPD de serviços em todos os meses.
-D2_00088;DII;MSC;Verifica se houve reconhecimento de variação patrimonial aumentativa com Transferências Intergovernamentais em todos os meses.;so_msc;;nenhuma;;VPA de transferências intergovernamentais em todos os meses.
+D2_00086;DII;MSC;Verifica se houve reconhecimento de VPD com material de consumo em todos os meses.;so_msc;R112;total;;VPD de material de consumo em todos os meses.
+D2_00087;DII;MSC;Verifica se houve reconhecimento de VPD com serviços em todos os meses.;so_msc;R113;total;;VPD de serviços em todos os meses.
+D2_00088;DII;MSC;Verifica se houve reconhecimento de variação patrimonial aumentativa com Transferências Intergovernamentais em todos os meses.;so_msc;R114;total;;VPA de transferências intergovernamentais em todos os meses.
 D2_00089;DII;DCA;Verifica a existência de VPD de Variações Monetárias e Cambiais quando foram informados valores de Obrigações decorrentes de empréstimos e financiamentos externos.;sem_msc;;nao_se_aplica;;Não usa a MSC.
-D2_00093;DII;MSC;Verifica se foi reconhecido, mensurado e evidenciado a movimentação patrimonial de consumo nas contas de almoxarifado (grupo 11561).;so_msc;;nenhuma;;Consumo de almoxarifado (grupo 11561).
+D2_00093;DII;MSC;Verifica se foi reconhecido, mensurado e evidenciado a movimentação patrimonial de consumo nas contas de almoxarifado (grupo 11561).;so_msc;R115;total;;Consumo de almoxarifado (grupo 11561).
 D2_00094;DII;MSC;Verificar se existem despesas previdenciárias devidamente registradas no período para servidores do RPPS.;so_msc;R107;total;;Despesa previdenciária de servidores (3.1.1.1.1.01.01 x 3.1.2.1.2.01.00).
 D2_00095;DII;MSC;Verificar se existem despesas previdenciárias devidamente registradas no período para funcionários contratados sob RGPS.;so_msc;R108;total;;Despesa previdenciária de funcionários (3.1.1.2.1.01.01 x 3.1.2.2.x).
 D2_00097;DII;MSC;Verificar se o valor total transferido pela União por meio de transferências especiais de emendas individuais é menor ou igual ao valor total de receitas decorrentes dessas transferências registrados pelo ente.;externo;;nenhuma;S;Precisa de dado de fora do Siconfi (SIOPE ou Tesouro Transparente).

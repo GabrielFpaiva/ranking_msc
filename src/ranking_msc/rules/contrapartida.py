@@ -88,3 +88,25 @@ def exige_contrapartida(
         "valor_encontrado": "0.00",
         "competencia": context.competencia,
     }]
+
+
+def exige_movimento(
+    df: pd.DataFrame, context: EngineContext, *, exige: Medida
+) -> list[dict[str, object]]:
+    """Uma pendência quando ``exige`` está zerado numa matriz mensal (não roda na 13).
+
+    Serve às verificações "houve reconhecimento de X em todos os meses": cada MSC mensal
+    tem de trazer o movimento.
+    """
+    if df.empty or competencia_de_encerramento(context.competencia):
+        return []
+    if _valor(df, exige) > TOLERANCIA_CENTAVO:
+        return []
+    return [{
+        "severidade": "ERRO",
+        "conta_contabil": exige.prefixos[0].ljust(9, "0"),
+        "descricao": f"Sem {exige.nome} no mês. O Ranking cobra o reconhecimento todo mês.",
+        "valor_esperado": f"{exige.nome} > 0",
+        "valor_encontrado": "0.00",
+        "competencia": context.competencia,
+    }]
