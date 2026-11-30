@@ -98,6 +98,12 @@ rules:
     - "R091"
     - "R092"
     - "R093"
+    - "R094"
+    - "R095"
+    - "R096"
+    - "R097"
+    - "R098"
+    - "R099"
   fail_fast: false                    # true = para ao primeiro ERRO
 
 security:
