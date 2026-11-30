@@ -97,6 +97,13 @@ class SummaryOut(BaseModel):
     )
 
 
+class VerificacaoOficialOut(BaseModel):
+    """Verificação do Ranking Siconfi que a regra cobre (de-para F7-02)."""
+
+    codigo: str = Field(..., description="Ex.: D1_00020")
+    dimensao: str = Field(..., description="D1 a D4")
+
+
 class PendenciaOut(BaseModel):
     """Linha da tabela de Pendências."""
 
@@ -110,6 +117,7 @@ class PendenciaOut(BaseModel):
     valor_encontrado: str | None = None
     competencia: str
     dispensada: bool = False
+    verificacoes_oficiais: list[VerificacaoOficialOut] = Field(default_factory=list)
 
 
 class PendenciasPageOut(BaseModel):

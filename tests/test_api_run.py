@@ -320,3 +320,22 @@ def test_dispensar_pendencia_marca_lista_e_gera_score_ajustado(
     assert client.delete("/api/dispensadas", params=desfazer).status_code == 204
     assert client.delete("/api/dispensadas", params=desfazer).status_code == 404
     assert client.get("/api/summary", params=params).json()["score_ajustado"] is None
+
+
+def test_pendencias_trazem_codigo_e_dimensao_oficiais(isolated_dirs: tuple[Path, Path]) -> None:
+    """Cada pendência vem com as verificações oficiais da regra (de-para F7-02)."""
+    from ranking_msc.io.ref_loader import load_verificacoes_por_regra
+
+    client = TestClient(app)
+    assert client.post(
+        "/api/run", files={"file": ("msc.csv", _build_msc_csv_bytes(), "text/csv")}
+    ).status_code == 200
+    itens = client.get(
+        "/api/pendencias",
+        params={"siconfi": "2507507EX", "competencia": "2025-11", "limit": 1000},
+    ).json()["items"]
+    mapa = load_verificacoes_por_regra("ref")
+    assert itens
+    for p in itens:
+        esperado = [{"codigo": c, "dimensao": d} for c, d in mapa.get(p["regra_id"], [])]
+        assert p["verificacoes_oficiais"] == esperado
