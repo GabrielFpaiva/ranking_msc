@@ -3,7 +3,7 @@
 > **Fonte:** Leiaute MSC 2026 (Anexo II, Portaria STN 642), Regras Gerais MSC 2026 (Anexo I),
 > Documento de Validações de Consistência da MSC (Siconfi), MCASP, MDF.
 >
-> **Total: 84 regras** (contagem verificada contra o RULE_REGISTRY em
+> **Total: 86 regras** (contagem verificada contra o RULE_REGISTRY em
 > `tests/test_docs_consistency.py` — atualize este número junto com o código)
 >
 > **Versão:** 2026-03-17
@@ -1187,6 +1187,14 @@ IC_DIGITOS: dict[str, int] = {
 | R097 | D2_00060 | Demais créditos 1.1.3 e 1.2.1.2 | idem |
 | R098 | D2_00067 | Bens móveis 1.2.3.1 | Depreciação 1.2.3.8.x.01 e .07 (concessão) |
 | R099 | D2_00068 | Bens imóveis 1.2.3.2 | Depreciação 1.2.3.8.x.02 e .08 (concessão) |
+
+---
+
+#### R100–R101 — Fonte condicionada na execução (F7-18)
+- **Severidade:** ERRO | **Dimensão:** FR
+- **Lógica:** FR com 1º dígito 9 (recursos condicionados) e valor em conta de execução:
+  R100 despesa 6.2.2 (D1_00039), R101 receita 6.2.1 (D1_00040). Uma pendência por conta.
+  Helper em `rules/fonte_condicionada.py`. A LOA (classe 5) pode usar o código 9.
 
 ---
 
