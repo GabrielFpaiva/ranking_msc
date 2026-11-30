@@ -98,3 +98,8 @@ from ranking_msc.rules.r098 import R098  # noqa: F401
 from ranking_msc.rules.r099 import R099  # noqa: F401
 from ranking_msc.rules.r100 import R100  # noqa: F401
 from ranking_msc.rules.r101 import R101  # noqa: F401
+from ranking_msc.rules.r102 import R102  # noqa: F401
+from ranking_msc.rules.r103 import R103  # noqa: F401
+from ranking_msc.rules.r104 import R104  # noqa: F401
+from ranking_msc.rules.r105 import R105  # noqa: F401
+from ranking_msc.rules.r106 import R106  # noqa: F401
