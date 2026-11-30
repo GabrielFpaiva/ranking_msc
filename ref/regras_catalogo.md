@@ -3,7 +3,7 @@
 > **Fonte:** Leiaute MSC 2026 (Anexo II, Portaria STN 642), Regras Gerais MSC 2026 (Anexo I),
 > Documento de Validações de Consistência da MSC (Siconfi), MCASP, MDF.
 >
-> **Total: 86 regras** (contagem verificada contra o RULE_REGISTRY em
+> **Total: 91 regras** (contagem verificada contra o RULE_REGISTRY em
 > `tests/test_docs_consistency.py` — atualize este número junto com o código)
 >
 > **Versão:** 2026-03-17
@@ -1195,6 +1195,15 @@ IC_DIGITOS: dict[str, int] = {
 - **Lógica:** FR com 1º dígito 9 (recursos condicionados) e valor em conta de execução:
   R100 despesa 6.2.2 (D1_00039), R101 receita 6.2.1 (D1_00040). Uma pendência por conta.
   Helper em `rules/fonte_condicionada.py`. A LOA (classe 5) pode usar o código 9.
+
+---
+
+#### R102–R106 — CO na despesa executada (F7-18)
+- **Severidade:** ERRO | **Dimensão:** CO | Helper em `rules/co_despesa.py` (só 6.2.2 com valor)
+- R102/R103/R104 (D1_00041/42/43): nenhuma despesa com CO 1002 (ASPS), 1001 (MDE) ou
+  1070 (Fundeb profissionais) → uma pendência global.
+- R105/R106 (D3_00048/49): aposentadoria ou pensão (ND grupo 1, elementos 01 e 03) com CO
+  1002 ou 1001 → uma pendência por conta.
 
 ---
 

@@ -12,16 +12,10 @@ from typing import TYPE_CHECKING
 
 import pandas as pd
 
-from ranking_msc.rules.base import TOLERANCIA_CENTAVO
+from ranking_msc.rules.base import linhas_com_valor
 
 if TYPE_CHECKING:
     from ranking_msc.engine.executor import EngineContext
-
-_VALORES = (
-    "saldo_inicial_debito", "saldo_inicial_credito", "movimento_debito",
-    "movimento_credito", "saldo_final_debito", "saldo_final_credito",
-)
-
 
 def fonte_condicionada_na_execucao(
     df: pd.DataFrame, context: EngineContext, *, prefixo: str, objeto: str
@@ -41,11 +35,9 @@ def fonte_condicionada_na_execucao(
         return []
     contas = df["conta_contabil"].astype(str)
     fr = df["fr"].fillna("").astype(str).str.strip()
-    cols = [c for c in _VALORES if c in df.columns]
-    com_valor = df[cols].apply(pd.to_numeric, errors="coerce").fillna(0.0).abs().max(axis=1)
     alvo = df.assign(conta_contabil=contas, fr=fr)[
         contas.str.startswith(prefixo) & fr.str.startswith("9")
-        & (com_valor > TOLERANCIA_CENTAVO)
+        & linhas_com_valor(df)
     ]
     issues: list[dict[str, object]] = []
     for conta, grupo in alvo.groupby("conta_contabil", sort=True):

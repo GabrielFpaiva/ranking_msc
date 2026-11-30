@@ -147,6 +147,22 @@ TOLERANCIA_CENTAVO: float = 0.01
 MES_ENCERRAMENTO: str = "13"
 
 
+_COLUNAS_VALOR: tuple[str, ...] = (
+    "saldo_inicial_debito", "saldo_inicial_credito", "movimento_debito",
+    "movimento_credito", "saldo_final_debito", "saldo_final_credito",
+)
+
+
+def linhas_com_valor(df: pd.DataFrame) -> pd.Series:
+    """Máscara das linhas com algum saldo ou movimento diferente de zero (acima de 1 centavo)."""
+    cols = [c for c in _COLUNAS_VALOR if c in df.columns]
+    if not cols:
+        return pd.Series(False, index=df.index, dtype=bool)
+    valores = df[cols].apply(pd.to_numeric, errors="coerce").fillna(0.0).abs()
+    mascara: pd.Series = valores.max(axis=1) > TOLERANCIA_CENTAVO
+    return mascara
+
+
 def competencia_de_encerramento(competencia: str) -> bool:
     """Indica se a competência é a de encerramento do exercício.
 
