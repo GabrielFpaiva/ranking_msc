@@ -104,6 +104,8 @@ rules:
     - "R097"
     - "R098"
     - "R099"
+    - "R100"
+    - "R101"
   fail_fast: false                    # true = para ao primeiro ERRO
 
 security:
