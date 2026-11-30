@@ -754,3 +754,32 @@ def test_tabela_nr_contem_codigos_do_workbook_oficial() -> None:
     """A tabela NR tem os 5452 códigos do workbook da STN."""
     df = load_tabela_nr(str(_PROJECT_ROOT / "ref"))
     assert len(df) == 5452
+
+
+class TestLoadPcaspTitulos:
+    """Títulos do PCASP Estendido (F7-16)."""
+
+    def test_csv_presente_retorna_titulos_com_zeros_preservados(self, tmp_path: Path) -> None:
+        """Conta continua texto de 9 dígitos; espaços nas pontas saem."""
+        from ranking_msc.io.ref_loader import load_pcasp_titulos
+
+        (tmp_path / "pcasp_titulos.csv").write_text(
+            "conta_contabil;titulo\n011000000; ATIVO X \n", encoding="utf-8"
+        )
+        df = load_pcasp_titulos(tmp_path)
+        assert df.to_dict("records") == [{"conta_contabil": "011000000", "titulo": "ATIVO X"}]
+
+    def test_arquivo_ausente_levanta_configerror(self, tmp_path: Path) -> None:
+        """Sem o CSV → ConfigError com o nome do arquivo."""
+        from ranking_msc.io.ref_loader import load_pcasp_titulos
+
+        with pytest.raises(ConfigError, match="pcasp_titulos"):
+            load_pcasp_titulos(tmp_path / "vazio")
+
+    def test_tabela_real_cobre_todo_o_pcasp(self) -> None:
+        """Toda conta do pcasp.csv tem título (a busca por descrição depende disso)."""
+        from ranking_msc.io.ref_loader import load_pcasp, load_pcasp_titulos
+
+        ref = Path(__file__).resolve().parents[1] / "ref"
+        titulos = set(load_pcasp_titulos(ref)["conta_contabil"])
+        assert set(load_pcasp(ref)["conta_contabil"].str.strip()) <= titulos

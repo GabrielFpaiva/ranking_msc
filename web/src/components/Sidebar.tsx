@@ -26,6 +26,7 @@ const NAV_GROUPS: NavGroup[] = [
   {
     label: 'Contas',
     items: [
+      { to: '/balancete', label: 'Balancete', icon: 'executivo' },
       { to: '/caixa', label: 'Caixa', icon: 'caixa' },
       { to: '/passivos', label: 'Passivos', icon: 'passivos' },
       { to: '/superavit', label: 'Superávit', icon: 'superavit' },

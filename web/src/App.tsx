@@ -14,6 +14,7 @@ import { Executivo } from './screens/Executivo';
 import { Home } from './screens/Home';
 import { Mes } from './screens/Mes';
 import { Dispensadas } from './screens/Dispensadas';
+import { BalanceteScreen } from './screens/Balancete';
 import { Login } from './screens/Login';
 import { MeuTempo } from './screens/MeuTempo';
 import { Passivos } from './screens/Passivos';
@@ -50,6 +51,7 @@ export function App() {
         <Route path="regras" element={<Regras />} />
         <Route path="pendencias" element={<Pendencias />} />
         <Route path="dispensadas" element={<Dispensadas />} />
+        <Route path="balancete" element={<BalanceteScreen />} />
         <Route path="caixa" element={<Caixa />} />
         <Route path="passivos" element={<Passivos />} />
         <Route path="superavit" element={<Superavit />} />

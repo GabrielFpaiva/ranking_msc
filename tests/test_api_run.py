@@ -339,3 +339,30 @@ def test_pendencias_trazem_codigo_e_dimensao_oficiais(isolated_dirs: tuple[Path,
     for p in itens:
         esperado = [{"codigo": c, "dimensao": d} for c, d in mapa.get(p["regra_id"], [])]
         assert p["verificacoes_oficiais"] == esperado
+
+
+def test_balancete_soma_ics_por_conta_e_totaliza_classe_e_grupo(
+    isolated_dirs: tuple[Path, Path],
+) -> None:
+    """Uma linha por conta com título; totais de classe = soma das contas da classe."""
+    client = TestClient(app)
+    params = {"siconfi": "2507507EX", "competencia": "2025-11"}
+    assert client.get("/api/balancete", params=params).status_code == 404
+    assert client.post(
+        "/api/run", files={"file": ("msc.csv", _build_msc_csv_bytes(), "text/csv")}
+    ).status_code == 200
+
+    b = client.get("/api/balancete", params=params).json()
+    contas = b["contas"]
+    assert contas and len({c["conta_contabil"] for c in contas}) == len(contas)
+    assert all(c["nivel"] == "conta" and c["titulo"] for c in contas)
+    for total in b["totais"]:
+        digitos = 1 if total["nivel"] == "classe" else 2
+        prefixo = total["conta_contabil"][:digitos]
+        membros = [c for c in contas if c["conta_contabil"].startswith(prefixo)]
+        assert total["saldo_final"] == pytest.approx(sum(c["saldo_final"] for c in membros))
+        assert total["debito"] == pytest.approx(sum(c["debito"] for c in membros))
+        assert total["pendencias"] == sum(c["pendencias"] for c in membros)
+    assert {t["nivel"] for t in b["totais"]} == {"classe", "grupo"}
+    pend_total = client.get("/api/summary", params=params).json()["total_pendencias"]
+    assert sum(c["pendencias"] for c in contas) <= pend_total  # globais não têm conta

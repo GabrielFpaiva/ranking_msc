@@ -22,6 +22,7 @@ from fastapi.staticfiles import StaticFiles
 
 from app.api.deps import PROJECT_ROOT, absolute_uso_dir, get_logger, get_settings
 from app.api.routes import auth as auth_routes
+from app.api.routes import balancete as balancete_routes
 from app.api.routes import caixa as caixa_routes
 from app.api.routes import compare as compare_routes
 from app.api.routes import competencias as competencias_routes
@@ -144,6 +145,7 @@ app.include_router(pendencias_routes.router)
 app.include_router(dispensadas_routes.router)
 app.include_router(rules_routes.router)
 app.include_router(contas_routes.router)
+app.include_router(balancete_routes.router)
 app.include_router(caixa_routes.router)
 app.include_router(passivos_routes.router)
 app.include_router(superavit_routes.router)

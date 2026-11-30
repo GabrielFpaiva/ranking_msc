@@ -7,6 +7,7 @@ import type {
   Compare,
   Competencia,
   ContaDetail,
+  Balancete,
   ContaList,
   Dispensada,
   EntregasResponse,
@@ -305,6 +306,15 @@ export const api = {
     limit?: number;
   }): Promise<PendenciasPage> =>
     fetchAuth(`${BASE}/pendencias${qs(params)}`).then((r) => jsonOrThrow<PendenciasPage>(r)),
+
+  balancete: (
+    siconfi: string,
+    competencia: string,
+    origem: 'previa' | 'homologada' = 'previa',
+  ): Promise<Balancete> =>
+    fetchAuth(`${BASE}/balancete${qs({ siconfi, competencia, origem })}`).then((r) =>
+      jsonOrThrow<Balancete>(r),
+    ),
 
   dispensadas: (): Promise<Dispensada[]> =>
     fetchAuth(`${BASE}/dispensadas`).then((r) => jsonOrThrow<Dispensada[]>(r)),
