@@ -78,16 +78,16 @@ D2_00049;DII;MSC DCA;Verifica a igualdade das Despesas Orçamentárias empenhada
 D2_00050;DII;MSC DCA;Verifica a igualdade dos Restos a Pagar processados e não processados na MSC de encerramento e no Anexo I-D da DCA;cruzamento;;nenhuma;;Cruza a MSC com DCA/RREO/RGF.
 D2_00051;DII;DCA;Verifica se o total de ajustes para perdas de estoques é maior que o saldo de estoques no Anexo I-AB da DCA;sem_msc;;nao_se_aplica;;Não usa a MSC.
 D2_00052;DII;DCA;Avalia a relação entre VPA ou VPD com resultado de equivalência patrimonial no Anexo I-H e participações permanentes no Anexo I-AB da DCA;sem_msc;;nao_se_aplica;;Não usa a MSC.
-D2_00053;DII;MSC;Verifica se o total de ajustes para perdas de estoques é maior que o saldo de estoques na MSC de Encerramento;so_msc;;nenhuma;;Ajuste para perdas de estoques maior que o estoque (encerramento).
+D2_00053;DII;MSC;Verifica se o total de ajustes para perdas de estoques é maior que o saldo de estoques na MSC de Encerramento;so_msc;R094;total;;Ajuste para perdas de estoques maior que o estoque (encerramento).
 D2_00054;DII;MSC;Avalia, na MSC de encerramento, a relação entre VPA ou VPD com resultado de equivalência patrimonial e participações permanentes;so_msc;;nenhuma;;VPA/VPD de equivalência patrimonial sem investimento permanente (encerramento).
-D2_00055;DII;MSC;Avalia se o valor dos ativos intangíveis é maior que sua amortização acumulada na MSC de Encerramento;so_msc;;nenhuma;;Amortização acumulada maior que o intangível (encerramento).
+D2_00055;DII;MSC;Avalia se o valor dos ativos intangíveis é maior que sua amortização acumulada na MSC de Encerramento;so_msc;R095;total;;Amortização acumulada maior que o intangível (encerramento).
 D2_00058;DII;MSC DCA;Avalia se os valores de VPA e VPD com Fundeb estão iguais entre a MSC de encerramento e o Anexo I-HI da DCA;cruzamento;;nenhuma;;Cruza a MSC com DCA/RREO/RGF.
-D2_00059;DII;MSC;"Avalia a existência de ajustes para perdas maiores que os ativos originais na MSC de encerramento para ""Créditos a curto e longo prazos""";so_msc;;nenhuma;;Ajuste para perdas maior que créditos a curto e longo prazo (encerramento).
-D2_00060;DII;MSC;"Avalia a existência de ajustes para perdas maiores que os ativos originais na MSC de encerramento para ""Demais créditos e valores a curto e longo prazo""";so_msc;;nenhuma;;Ajuste para perdas maior que demais créditos (encerramento).
+D2_00059;DII;MSC;"Avalia a existência de ajustes para perdas maiores que os ativos originais na MSC de encerramento para ""Créditos a curto e longo prazos""";so_msc;R096;total;;Ajuste para perdas maior que créditos a curto e longo prazo (encerramento).
+D2_00060;DII;MSC;"Avalia a existência de ajustes para perdas maiores que os ativos originais na MSC de encerramento para ""Demais créditos e valores a curto e longo prazo""";so_msc;R097;total;;Ajuste para perdas maior que demais créditos (encerramento).
 D2_00061;DII;DCA;Informação da variação patrimonial aumentativa do FUNDEB no Anexo I-HI da DCA;sem_msc;;nao_se_aplica;;Não usa a MSC.
 D2_00066;DII;DCA;Avalia se o valor dos ativos intangíveis é maior que sua amortização acumulada no Anexo I-AB da DCA;sem_msc;;nao_se_aplica;;Não usa a MSC.
-D2_00067;DII;MSC;Avalia se o valor dos bens móveis é maior que sua depreciação acumulada na MSC de encerramento;so_msc;;nenhuma;;Depreciação maior que bens móveis (encerramento).
-D2_00068;DII;MSC;Avalia se o valor dos bens imóveis é maior que sua depreciação acumulada na MSC de encerramento;so_msc;;nenhuma;;Depreciação maior que bens imóveis (encerramento).
+D2_00067;DII;MSC;Avalia se o valor dos bens móveis é maior que sua depreciação acumulada na MSC de encerramento;so_msc;R098;total;;Depreciação maior que bens móveis (encerramento).
+D2_00068;DII;MSC;Avalia se o valor dos bens imóveis é maior que sua depreciação acumulada na MSC de encerramento;so_msc;R099;total;;Depreciação maior que bens imóveis (encerramento).
 D2_00069;DII;MSC DCA;Avalia se o valor de despesas exceto-intra na função 09 (Prev. Social) é igual entre a MSC de encerramento e o Anexo I-E da DCA;cruzamento;;nenhuma;;Cruza a MSC com DCA/RREO/RGF.
 D2_00070;DII;MSC DCA;Avalia se o valor de despesas exceto-intra na função 10 (Saúde) é igual entre a MSC de encerramento e o Anexo I-E da DCA;cruzamento;;nenhuma;;Cruza a MSC com DCA/RREO/RGF.
 D2_00071;DII;MSC DCA;Avalia se o valor de despesas exceto-intra na função 12 (Educação) é igual entre a MSC de encerramento e o Anexo I-E da DCA;cruzamento;;nenhuma;;Cruza a MSC com DCA/RREO/RGF.

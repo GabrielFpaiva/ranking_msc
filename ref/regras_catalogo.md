@@ -3,7 +3,7 @@
 > **Fonte:** Leiaute MSC 2026 (Anexo II, Portaria STN 642), Regras Gerais MSC 2026 (Anexo I),
 > Documento de Validações de Consistência da MSC (Siconfi), MCASP, MDF.
 >
-> **Total: 78 regras** (contagem verificada contra o RULE_REGISTRY em
+> **Total: 84 regras** (contagem verificada contra o RULE_REGISTRY em
 > `tests/test_docs_consistency.py` — atualize este número junto com o código)
 >
 > **Versão:** 2026-03-17
@@ -1171,6 +1171,22 @@ IC_DIGITOS: dict[str, int] = {
   ```
 - **Tabela:** PcaspEstendido2026 (ID_IC=7,9)
 - **Depende:** R020, R024
+
+---
+
+#### R094–R099 — Redutora maior que o ativo no encerramento (F7-18)
+- **Severidade:** ERRO | **Dimensão:** Fechamento | **Competência:** só a 13 (encerramento)
+- **Lógica:** saldo final; a redutora (credor − devedor) não pode passar do ativo
+  (devedor − credor, sem as contas "(-)"). Helper comum em `rules/redutoras.py`.
+
+| Regra | Verificação | Ativo | Redutora |
+|---|---|---|---|
+| R094 | D2_00053 | Estoques 1.1.5 e 1.2.1.4 | "(-)" com AJUSTE DE PERDAS no grupo |
+| R095 | D2_00055 | Intangível 1.2.4 | Amortização acumulada 1.2.4.8 |
+| R096 | D2_00059 | Créditos 1.1.2 e 1.2.1.1 | "(-)" com AJUSTE DE PERDAS / PERDAS ESTIMADAS no grupo |
+| R097 | D2_00060 | Demais créditos 1.1.3 e 1.2.1.2 | idem |
+| R098 | D2_00067 | Bens móveis 1.2.3.1 | Depreciação 1.2.3.8.x.01 e .07 (concessão) |
+| R099 | D2_00068 | Bens imóveis 1.2.3.2 | Depreciação 1.2.3.8.x.02 e .08 (concessão) |
 
 ---
 
