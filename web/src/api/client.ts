@@ -8,6 +8,7 @@ import type {
   Competencia,
   ContaDetail,
   Balancete,
+  HistoricoMes,
   ContaList,
   Dispensada,
   EntregasResponse,
@@ -315,6 +316,9 @@ export const api = {
     fetchAuth(`${BASE}/balancete${qs({ siconfi, competencia, origem })}`).then((r) =>
       jsonOrThrow<Balancete>(r),
     ),
+
+  historicoScore: (siconfi: string): Promise<HistoricoMes[]> =>
+    fetchAuth(`${BASE}/historico-score${qs({ siconfi })}`).then((r) => jsonOrThrow<HistoricoMes[]>(r)),
 
   dispensadas: (): Promise<Dispensada[]> =>
     fetchAuth(`${BASE}/dispensadas`).then((r) => jsonOrThrow<Dispensada[]>(r)),

@@ -366,3 +366,26 @@ def test_balancete_soma_ics_por_conta_e_totaliza_classe_e_grupo(
     assert {t["nivel"] for t in b["totais"]} == {"classe", "grupo"}
     pend_total = client.get("/api/summary", params=params).json()["total_pendencias"]
     assert sum(c["pendencias"] for c in contas) <= pend_total  # globais não têm conta
+
+
+def test_historico_score_lista_mes_com_previa_e_continua_apos_apagar(
+    isolated_dirs: tuple[Path, Path],
+) -> None:
+    """Cada envio grava o score; apagar a prévia não tira o mês do histórico."""
+    client = TestClient(app)
+    assert client.get("/api/historico-score", params={"siconfi": "2507507EX"}).json() == []
+    assert client.post(
+        "/api/run", files={"file": ("msc.csv", _build_msc_csv_bytes(), "text/csv")}
+    ).status_code == 200
+    score = client.get(
+        "/api/summary", params={"siconfi": "2507507EX", "competencia": "2025-11"}
+    ).json()["score"]
+    assert client.delete(
+        "/api/previa", params={"siconfi": "2507507EX", "competencia": "2025-11"}
+    ).status_code == 204
+
+    meses = client.get("/api/historico-score", params={"siconfi": "2507507EX"}).json()
+    assert [m["competencia"] for m in meses] == ["2025-11"]
+    assert meses[0]["homologada"] is None
+    assert meses[0]["previa"]["pontuacao"] == pytest.approx(score["pontuacao"])
+    assert meses[0]["previa"]["banda"] == score["banda"]

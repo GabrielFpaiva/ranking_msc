@@ -256,3 +256,35 @@ def test_postgres_dispensadas_upsert_e_desfazer(pg_url: str) -> None:
     assert store.desfazer_dispensa("R082", "111") is True
     assert store.desfazer_dispensa("R082", "111") is False
     assert [d.regra_id for d in store.list_dispensadas()] == ["R054"]
+
+
+def _conferir_historico_score(store: SnapshotStore) -> None:
+    """Último score por mês × origem; sobrevive à prévia apagada; outro ente fica de fora."""
+    sem_linhas = pd.DataFrame(columns=["conta_contabil"])
+    dez, nov = MatrizRef(SICONFI, "2025-12"), MatrizRef(SICONFI, "2025-11")
+    dez_h = MatrizRef(SICONFI, "2025-12", "homologada")
+    for ref, pontuacao in ((nov, 70.0), (dez, 80.0), (dez, 85.0), (dez_h, 92.5)):
+        store.save_msc(ref, sem_linhas, usuario="ana")
+        execucao = _execucao(["R082"])
+        store.save_resultado(ref, _pendencias(1), ExecucaoRegistro(
+            **{**execucao.__dict__, "pontuacao": pontuacao, "banda": "B"}
+        ))
+    store.delete_msc(nov, usuario="bia")
+
+    pontos = store.list_historico_score(SICONFI)
+    assert [(p.competencia, p.origem, p.pontuacao) for p in pontos] == [
+        ("2025-11", "previa", 70.0), ("2025-12", "homologada", 92.5), ("2025-12", "previa", 85.0),
+    ]
+    assert all(p.banda == "B" and p.calculado_em.tzinfo for p in pontos)
+    assert store.list_historico_score("outro") == []
+
+
+def test_parquet_historico_score(tmp_path: Path) -> None:
+    """ParquetStore guarda o histórico em historico_score.jsonl do ente."""
+    _conferir_historico_score(ParquetStore(tmp_path))
+
+
+@precisa_banco
+def test_postgres_historico_score(pg_url: str) -> None:
+    """PostgresStore lê historico_score (distinct on mês × origem)."""
+    _conferir_historico_score(PostgresStore(pg_url))

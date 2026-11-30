@@ -145,6 +145,22 @@ class ScoreHistoryOut(BaseModel):
     points: list[ScoreHistoryPointOut]
 
 
+class ScoreMesOut(BaseModel):
+    """Último score calculado de uma matriz (F7-17)."""
+
+    pontuacao: float
+    banda: str
+    calculado_em: datetime
+
+
+class HistoricoMesOut(BaseModel):
+    """Um mês do histórico: score da prévia e da homologada (null quando não houve)."""
+
+    competencia: str
+    previa: ScoreMesOut | None = None
+    homologada: ScoreMesOut | None = None
+
+
 class ErrorOut(BaseModel):
     """Resposta de erro padronizada."""
 
