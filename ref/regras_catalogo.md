@@ -3,7 +3,7 @@
 > **Fonte:** Leiaute MSC 2026 (Anexo II, Portaria STN 642), Regras Gerais MSC 2026 (Anexo I),
 > Documento de Validações de Consistência da MSC (Siconfi), MCASP, MDF.
 >
-> **Total: 91 regras** (contagem verificada contra o RULE_REGISTRY em
+> **Total: 96 regras** (contagem verificada contra o RULE_REGISTRY em
 > `tests/test_docs_consistency.py` — atualize este número junto com o código)
 >
 > **Versão:** 2026-03-17
@@ -1204,6 +1204,16 @@ IC_DIGITOS: dict[str, int] = {
   1070 (Fundeb profissionais) → uma pendência global.
 - R105/R106 (D3_00048/49): aposentadoria ou pensão (ND grupo 1, elementos 01 e 03) com CO
   1002 ou 1001 → uma pendência por conta.
+
+---
+
+#### R107–R111 — Contrapartida obrigatória (F7-18)
+- **Severidade:** ERRO | **Dimensão:** Completude | Helper em `rules/contrapartida.py`
+- R107 (D2_00094): vencimentos RPPS 3.1.1.1.1.01.01 (débito) → patronal RPPS 3.1.2.1.2.01.00. Mensal.
+- R108 (D2_00095): vencimentos RGPS 3.1.1.2.1.01.01 → patronal RGPS 3.1.2.2.1.01.00 / 3.1.2.2.3.01.00. Mensal.
+- R109 (D2_00081): folha (3.1.1.x.1.01.01) → crédito em 13º/férias a pagar 2.1.1.1.1.01.02/03. Mensal.
+- R110 (D2_00076): SI de 4.4.2.5.2.02 → SF de 1.1.2.1.2.71 + 1.2.1.1.2.06 + 1.1.3.6.2.02. Encerramento.
+- R111 (D2_00054): SI de equivalência 3.9.2.1 / 4.9.2.1 → SF de participações 1.2.2.1. Encerramento.
 
 ---
 
