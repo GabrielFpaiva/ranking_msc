@@ -353,6 +353,9 @@ def test_balancete_soma_ics_por_conta_e_totaliza_classe_e_grupo(
     ).status_code == 200
 
     b = client.get("/api/balancete", params=params).json()
+    pendencias = client.get(
+        "/api/pendencias", params={**params, "limit": 1000}
+    ).json()["items"]
     contas = b["contas"]
     assert contas and len({c["conta_contabil"] for c in contas}) == len(contas)
     assert all(c["nivel"] == "conta" and c["titulo"] for c in contas)
@@ -362,7 +365,11 @@ def test_balancete_soma_ics_por_conta_e_totaliza_classe_e_grupo(
         membros = [c for c in contas if c["conta_contabil"].startswith(prefixo)]
         assert total["saldo_final"] == pytest.approx(sum(c["saldo_final"] for c in membros))
         assert total["debito"] == pytest.approx(sum(c["debito"] for c in membros))
-        assert total["pendencias"] == sum(c["pendencias"] for c in membros)
+        # O total conta também pendências na conta do grupo (ex.: 331000000), sem linha própria.
+        assert total["pendencias"] == sum(
+            1 for p in pendencias if (p["conta_contabil"] or "").startswith(prefixo)
+        )
+        assert total["pendencias"] >= sum(c["pendencias"] for c in membros)
     assert {t["nivel"] for t in b["totais"]} == {"classe", "grupo"}
     pend_total = client.get("/api/summary", params=params).json()["total_pendencias"]
     assert sum(c["pendencias"] for c in contas) <= pend_total  # globais não têm conta

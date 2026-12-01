@@ -3,7 +3,7 @@
 > **Fonte:** Leiaute MSC 2026 (Anexo II, Portaria STN 642), Regras Gerais MSC 2026 (Anexo I),
 > Documento de Validações de Consistência da MSC (Siconfi), MCASP, MDF.
 >
-> **Total: 96 regras** (contagem verificada contra o RULE_REGISTRY em
+> **Total: 101 regras** (contagem verificada contra o RULE_REGISTRY em
 > `tests/test_docs_consistency.py` — atualize este número junto com o código)
 >
 > **Versão:** 2026-03-17
@@ -1214,6 +1214,15 @@ IC_DIGITOS: dict[str, int] = {
 - R109 (D2_00081): folha (3.1.1.x.1.01.01) → crédito em 13º/férias a pagar 2.1.1.1.1.01.02/03. Mensal.
 - R110 (D2_00076): SI de 4.4.2.5.2.02 → SF de 1.1.2.1.2.71 + 1.2.1.1.2.06 + 1.1.3.6.2.02. Encerramento.
 - R111 (D2_00054): SI de equivalência 3.9.2.1 / 4.9.2.1 → SF de participações 1.2.2.1. Encerramento.
+
+---
+
+#### R112–R116 — Reconhecimento mensal e fonte da União (F7-18)
+- **Severidade:** ERRO
+- R112–R115 (Completude, `contrapartida.exige_movimento`, toda MSC mensal, não a 13):
+  R112 débito em 3.3.1 (D2_00086), R113 débito em 3.3.2 (D2_00087), R114 crédito em 4.5.2
+  (D2_00088), R115 crédito no almoxarifado 1.1.5.6.1 (D2_00093).
+- R116 (FR, D1_00037): FR com base 000–499 (União) e valor → uma pendência por conta.
 
 ---
 
