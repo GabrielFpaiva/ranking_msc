@@ -16,10 +16,12 @@ from pathlib import Path
 import pytest
 from app.api import deps as api_deps
 from app.api.main import app
+from app.api.routes import capag as capag_routes
 from fastapi.testclient import TestClient
 
 from ranking_msc.engine.locks import acquire_execution_lock, release_execution_lock
 from tests.conftest import _build_msc_csv_bytes  # type: ignore[attr-defined]
+from tests.test_capag import apuracoes_jp
 
 
 @pytest.fixture
@@ -396,3 +398,26 @@ def test_historico_score_lista_mes_com_previa_e_continua_apos_apagar(
     assert meses[0]["homologada"] is None
     assert meses[0]["previa"]["pontuacao"] == pytest.approx(score["pontuacao"])
     assert meses[0]["previa"]["banda"] == score["banda"]
+
+
+def test_api_capag_estima_com_os_tres_dezembros(
+    isolated_dirs: tuple[Path, Path], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A rota junta os três dezembros e devolve indicadores, nota e nota com ICF A."""
+    apuracoes = apuracoes_jp()
+    monkeypatch.setattr(capag_routes, "_APURACOES", {(2507507, a): v for a, v in apuracoes.items()})
+    resp = TestClient(app).get("/api/capag", params={"siconfi": "2507507EX", "ano": 2025})
+    assert resp.status_code == 200
+    body = resp.json()
+    assert [i["nota"] for i in body["indicadores"]] == ["A", "B", "B"]
+    assert (body["nota"], body["nota_se_icf_a"]) == ("B", "B+")
+
+
+def test_api_capag_sem_dezembro_no_siconfi_da_404(
+    isolated_dirs: tuple[Path, Path], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Siconfi sem a matriz de um dos dezembros → 404 com o ano."""
+    monkeypatch.setattr(capag_routes, "_APURACOES", {})
+    monkeypatch.setattr(capag_routes, "buscar_itens_msc", lambda *_a, **_k: [])
+    resp = TestClient(app).get("/api/capag", params={"siconfi": "2507507EX", "ano": 2025})
+    assert resp.status_code == 404 and "2023" in resp.json()["detail"]

@@ -213,6 +213,15 @@ Faixas e combinação (tiradas das 5.570 linhas da planilha oficial):
 Para a F7-19: a estimativa usa três dezembros (dois anteriores vêm da API, sem upload) e deve
 ter teste de regressão com os números oficiais de JP 2025 acima.
 
+**F7-19 feita (30/11/2026):** `engine/capag.py` + `GET /api/capag` + tela "CAPAG estimada".
+Busca os três dezembros na API do Siconfi a cada consulta (cache em memória por processo).
+O III passou a subtrair a insuficiência de caixa das fontes vinculadas (sem RPPS; em JP, a
+FR 862 extraorçamentária, −R$ 432.627,92, igual ao RGF Anexo 5) e tira `218911200`
+(subvenções a pagar) das demais obrigações: III = 0,030523 contra 0,030504 oficial; as demais
+obrigações ficam R$ 81 mil abaixo do RGF. Regressão em `tests/test_capag.py` (fixture com os
+saldos agregados de JP 2023–2025). ICF não é calculado: a tela mostra a nota e "B+ se o ICF
+for A".
+
 ### 7.7 Limpeza
 - Exportar Excel aparece em `Home.tsx` e `Pendencias.tsx`; Exportar PDF em `Home.tsx` e
   `TopBar.tsx`. Proposta: ficar só na `TopBar` (PDF e Excel), que já aparece em toda tela.
