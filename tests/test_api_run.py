@@ -421,3 +421,12 @@ def test_api_capag_sem_dezembro_no_siconfi_da_404(
     monkeypatch.setattr(capag_routes, "buscar_itens_msc", lambda *_a, **_k: [])
     resp = TestClient(app).get("/api/capag", params={"siconfi": "2507507EX", "ano": 2025})
     assert resp.status_code == 404 and "2023" in resp.json()["detail"]
+
+
+def test_run_pipeline_e_sincrona_para_nao_travar_o_event_loop() -> None:
+    """/api/run roda em thread: como async, o motor travava o /api/health no Render."""
+    import inspect
+
+    from app.api.routes.run import run_pipeline
+
+    assert not inspect.iscoroutinefunction(run_pipeline)

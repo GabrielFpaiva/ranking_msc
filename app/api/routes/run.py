@@ -55,7 +55,7 @@ logger = logging.getLogger("ranking_msc")
     response_model=RunSummaryOut,
     summary="Executa o pipeline MCRA sobre um CSV MSC enviado",
 )
-async def run_pipeline(
+def run_pipeline(
     file: UploadFile = File(..., description="CSV MSC"),  # noqa: B008
     ano: int | None = Form(None, ge=2000, le=2100, description="Ano escolhido na tela"),  # noqa: B008
     mes: int | None = Form(None, ge=1, le=13, description="Mês escolhido (13 = encerramento)"),  # noqa: B008
@@ -67,9 +67,13 @@ async def run_pipeline(
     Com ``ano`` e ``mes``, recusa (400) o CSV de outra competência. Se já há prévia do
     mês e ``substituir`` não veio, responde 409 com ``codigo="previa_existente"`` e
     quem/quando enviou, para a tela pedir confirmação e reenviar.
+
+    Síncrona de propósito: o FastAPI a roda numa thread. Como ``async def``, o motor
+    (CPU pura) travava o event loop e o ``/api/health`` parava de responder; no Render
+    free (0,1 CPU) o envio passa de 60 s e o Render reiniciava o serviço.
     """
 
-    raw_bytes = await file.read()
+    raw_bytes = file.file.read()
     if not raw_bytes:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
