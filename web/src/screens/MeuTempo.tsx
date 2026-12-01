@@ -47,6 +47,7 @@ import {
 } from '../format';
 import type { DirecaoJanela } from '../format';
 import type { EscalaUso, UsoAnual, UsoDia, UsoHistorico, UsoRota } from '../types';
+import { CardIcon } from '../components/NavIcon';
 
 // Mesma cadência de 60s do `UsoMini` (badge da sidebar) — sem isso, os dois
 // números da mesma página andam em velocidades diferentes: a sidebar sobe a
@@ -446,6 +447,7 @@ export function MeuTempo() {
       <section className="samid-card">
         <div className="samid-card-head">
           <div>
+            <CardIcon name="execucao" />
             <div className="samid-eyebrow">
               {data ? `${formatarDataCurta(data.inicio)} a ${formatarDataCurta(data.fim)}` : 'Período'}
             </div>

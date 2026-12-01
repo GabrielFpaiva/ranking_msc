@@ -341,18 +341,27 @@ describe('MeuTempo', () => {
   });
 
   it('escala "Mês": barra de um mês futuro vem desabilitada', async () => {
-    usoHistoricoMock.mockResolvedValue(BASE);
-    usoAnualMock.mockResolvedValue(ANO_FIXTURE);
+    // Congela "hoje" em 09/09/2026, como no teste de "Dia": com o relógio real, dezembro
+    // deixou de ser futuro em 01/12/2026 e o teste quebrou sozinho.
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-09-09T12:00:00'));
 
-    render(<MeuTempo />);
-    await screen.findByTestId('uso-total');
+    try {
+      usoHistoricoMock.mockResolvedValue(BASE);
+      usoAnualMock.mockResolvedValue(ANO_FIXTURE);
 
-    fireEvent.click(screen.getByRole('button', { name: 'Mês' }));
-    await waitFor(() => expect(usoHistoricoMock).toHaveBeenCalledTimes(2));
+      render(<MeuTempo />);
+      await screen.findByTestId('uso-total');
 
-    // Dezembro de 2026 é depois de "hoje" (setembro/2026).
-    const botaoFuturo = screen.getByRole('button', { name: 'Selecionar dez de 2026' }) as HTMLButtonElement;
-    expect(botaoFuturo.disabled).toBe(true);
+      fireEvent.click(screen.getByRole('button', { name: 'Mês' }));
+      await waitFor(() => expect(usoHistoricoMock).toHaveBeenCalledTimes(2));
+
+      // Dezembro de 2026 é depois de "hoje" (setembro/2026).
+      const botaoFuturo = screen.getByRole('button', { name: 'Selecionar dez de 2026' }) as HTMLButtonElement;
+      expect(botaoFuturo.disabled).toBe(true);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('escala "Semana": clicar num bloco de semana seleciona aquela semana', async () => {

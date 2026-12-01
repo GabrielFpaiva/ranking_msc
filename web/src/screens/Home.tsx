@@ -11,6 +11,7 @@ import { useDrawer } from '../store/useDrawer';
 import { useMCRA } from '../store/useMCRA';
 import type { Previa, RegistroEnvio, RunSummary, ScoreHistory, Summary } from '../types';
 import { mesAno, quando } from '../format';
+import { CardIcon } from '../components/NavIcon';
 
 const MESES = [
   'Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho', 'Julho', 'Agosto',
@@ -223,6 +224,7 @@ export function Home() {
         <section className="samid-card">
           <div className="samid-card-head">
             <div>
+              <CardIcon name="inicio" />
               <div className="samid-eyebrow">Importar MSC</div>
               <h2 className="samid-card-title">Nova execução</h2>
             </div>

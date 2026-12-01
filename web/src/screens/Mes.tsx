@@ -9,6 +9,7 @@ import { ScoreBadge } from '../components/ScoreBadge';
 import { useMCRA } from '../store/useMCRA';
 import type { Previa, Summary } from '../types';
 import { mesAno, quando } from '../format';
+import { CardIcon } from '../components/NavIcon';
 
 type Origem = 'previa' | 'homologada';
 
@@ -32,6 +33,7 @@ function Coluna({ titulo, origem, lado, acao }: { titulo: string; origem: Origem
     <section className="samid-card" aria-label={titulo}>
       <div className="samid-card-head">
         <div>
+          <CardIcon name="comparar" />
           <div className="samid-eyebrow">{origem === 'previa' ? 'Upload da equipe' : 'API do SICONFI'}</div>
           <h2 className="samid-card-title">{titulo}</h2>
         </div>

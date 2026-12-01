@@ -10,7 +10,7 @@ button { font-family: inherit; cursor: pointer; }
 /* ===== App shell ===== */
 .samid-app { display: flex; min-height: 100vh; }
 .samid-main { flex: 1; display: flex; flex-direction: column; min-width:0; }
-.samid-content { padding: 24px 32px 48px; max-width: 1440px; width:100%; margin: 0 auto; }
+.samid-content { padding: 32px 40px 56px; max-width: 1440px; width:100%; margin: 0 auto; }
 
 /* ===== Sidebar ===== */
 .samid-sidebar {
@@ -123,14 +123,17 @@ button { font-family: inherit; cursor: pointer; }
 .samid-link-inline { color: var(--jp-red); cursor:pointer; }
 
 /* ===== Card ===== */
-.samid-card { background: var(--bg-surface); border-radius: 12px; padding: 20px 24px; box-shadow: var(--shadow-card);}
-.samid-card-head { display:flex; justify-content:space-between; align-items:flex-start; margin-bottom: 16px; gap: 16px;}
-.samid-card-title { font-family: var(--font-display); font-size: 23px; font-weight:600; margin: 2px 0 0; color: var(--fg-1); letter-spacing: -0.01em;}
-.samid-eyebrow { font-family: var(--font-display); font-size: 15px; font-weight:600; letter-spacing: 0.1em; color: var(--fg-2); text-transform: uppercase;}
+/* F7-20: visual na linha do anoma — borda fina em vez de sombra, mais respiro, ícone no card. */
+.samid-card { background: var(--bg-surface); border: 1px solid var(--border-default); border-radius: 16px; padding: 28px 32px;}
+.samid-card-head { display:flex; justify-content:space-between; align-items:flex-start; margin-bottom: 24px; gap: 16px;}
+.samid-card-title { font-family: var(--font-display); font-size: 22px; font-weight:600; margin: 4px 0 0; color: var(--fg-1); letter-spacing: -0.015em;}
+.samid-eyebrow { font-family: var(--font-display); font-size: 13px; font-weight:600; letter-spacing: 0.08em; color: var(--fg-3); text-transform: uppercase;}
+.samid-card-head > div:has(> .samid-card-icon) { display:grid; grid-template-columns: 44px auto; column-gap: 14px; align-items:center;}
+.samid-card-icon { grid-row: span 2; display:flex; align-items:center; justify-content:center; width: 44px; height: 44px; border-radius: 12px; background: var(--jp-red-lt); color: var(--jp-red);}
 
-.samid-stack { display:flex; flex-direction:column; gap: 20px; }
-.samid-grid-2 { display:grid; grid-template-columns: 1fr 1fr; gap: 20px;}
-.samid-grid-3 { display:grid; grid-template-columns: 1fr 1fr 1fr; gap:20px;}
+.samid-stack { display:flex; flex-direction:column; gap: 24px; }
+.samid-grid-2 { display:grid; grid-template-columns: 1fr 1fr; gap: 24px;}
+.samid-grid-3 { display:grid; grid-template-columns: 1fr 1fr 1fr; gap:24px;}
 .samid-grid-4 { display:grid; grid-template-columns: repeat(4, 1fr); gap: 14px;}
 .samid-grid-cols-3 { display:grid; grid-template-columns: 1.1fr 1fr 1fr; gap: 20px;}
 
@@ -842,7 +845,8 @@ button.uso-dia-col:focus-visible { outline: none; box-shadow: var(--shadow-focus
   .samid-nav-backdrop { display: block; }
   .samid-topbar { flex-direction: column; align-items: flex-start; gap: 12px; }
   .samid-topbar-actions { width: 100%; justify-content: flex-start; }
-  .samid-content { padding: 16px 12px 32px; }
+  .samid-content { padding: 16px 16px 32px; }
+  .samid-card { padding: 20px 18px; }
   .samid-topbar-title { font-size: 22px; }
   .samid-competencia { display: none; }
 }

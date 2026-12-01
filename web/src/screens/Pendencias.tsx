@@ -7,6 +7,7 @@ import { Sev } from '../components/Sev';
 import { useDrawer } from '../store/useDrawer';
 import { useMCRA } from '../store/useMCRA';
 import type { Pendencia, PendenciasPage, Severidade } from '../types';
+import { CardIcon } from '../components/NavIcon';
 
 const SEV_OPTIONS: (Severidade | '')[] = ['', 'ERRO', 'ALERTA', 'INFO'];
 const DIM_OPTIONS: { value: string; label: string }[] = [
@@ -241,6 +242,7 @@ export function Pendencias() {
       <section className="samid-card">
         <div className="samid-card-head">
           <div>
+            <CardIcon name="pendencias" />
             <div className="samid-eyebrow">
               {competencia} · {siconfi}
             </div>

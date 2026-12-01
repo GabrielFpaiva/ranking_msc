@@ -8,6 +8,7 @@ import { Sev } from '../components/Sev';
 import { useDrawer } from '../store/useDrawer';
 import { useMCRA } from '../store/useMCRA';
 import type { Heatmap, HeatmapCell, Rule } from '../types';
+import { CardIcon } from '../components/NavIcon';
 
 const HEAT_LEVELS = [
   { max: 0, bg: 'var(--bg-canvas)', color: 'var(--fg-3)' },
@@ -78,6 +79,7 @@ export function Regras() {
       <section className="samid-card">
         <div className="samid-card-head">
           <div>
+            <CardIcon name="regras" />
             <div className="samid-eyebrow">Heatmap · regras × competências</div>
             <h2 className="samid-card-title">
               {!siconfi
