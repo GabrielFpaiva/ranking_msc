@@ -3,7 +3,7 @@
 > **Fonte:** Leiaute MSC 2026 (Anexo II, Portaria STN 642), Regras Gerais MSC 2026 (Anexo I),
 > Documento de Validações de Consistência da MSC (Siconfi), MCASP, MDF.
 >
-> **Total: 104 regras** (contagem verificada contra o RULE_REGISTRY em
+> **Total: 109 regras** (contagem verificada contra o RULE_REGISTRY em
 > `tests/test_docs_consistency.py` — atualize este número junto com o código)
 >
 > **Versão:** 2026-03-17
@@ -1232,6 +1232,16 @@ IC_DIGITOS: dict[str, int] = {
 - R118 (Interconta, ERRO, D2_00083): SF devedor de 7.2.1 = SF credor de 8.2.1 (DDR).
 - R119 (AI, ERRO, D1_00044): AI obrigatório nas contas de RP da lista oficial, linhas com valor.
 - R068 (D1_00028): a classe passa a exigir valor diferente de zero, não só presença.
+
+---
+
+#### R120–R124 — verificações que dependiam de definição (F7-18)
+- R120 (PO, ERRO, D1_00022): município traz PO 10131 e 20231 (RPPS 10132 não cobrado).
+- R121 (Temporal, ERRO, D2_00079): saldo de 1.1.9 em dezembro ≠ janeiro (saldo zero não cobra).
+- R122 (Interconta, ERRO, D3_00021): passivo F (2.1 + 2.2) ≥ RP liquidados/em liquidação,
+  Executivo + RPPS, só dezembro.
+- R123/R124 (CO, ERRO, D3_00054/55): despesa no CO 1002/1001 na função 10/12 ou 28 e nas FR
+  500, 502 ou 761.
 
 ---
 
