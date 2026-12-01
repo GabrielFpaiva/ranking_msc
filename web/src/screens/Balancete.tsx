@@ -8,6 +8,7 @@ import { fmtBRL } from '../format';
 import { useDrawer } from '../store/useDrawer';
 import { useMCRA } from '../store/useMCRA';
 import type { Balancete, LinhaBalancete } from '../types';
+import { CardIcon } from '../components/NavIcon';
 
 type Origem = 'previa' | 'homologada';
 
@@ -85,6 +86,7 @@ export function BalanceteScreen() {
       <section className="samid-card">
         <div className="samid-card-head">
           <div>
+            <CardIcon name="executivo" />
             <div className="samid-eyebrow">Saldos devedor − credor; negativo = credor</div>
             <h2 className="samid-card-title">Balancete</h2>
           </div>

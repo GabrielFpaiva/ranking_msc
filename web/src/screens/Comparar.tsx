@@ -4,6 +4,7 @@ import { Link } from 'react-router-dom';
 import { api } from '../api/client';
 import { useMCRA } from '../store/useMCRA';
 import type { Compare, Competencia } from '../types';
+import { CardIcon } from '../components/NavIcon';
 
 export function Comparar() {
   const { siconfi, competencia } = useMCRA();
@@ -122,6 +123,7 @@ export function Comparar() {
           <section className="samid-card">
             <div className="samid-card-head">
               <div>
+                <CardIcon name="comparar" />
                 <div className="samid-eyebrow">Delta consolidado</div>
                 <h2 className="samid-card-title">
                   {diff.delta_score >= 0 ? '+' : ''}

@@ -53,7 +53,7 @@ export function Caixa() {
     <div className="samid-stack">
       {error && <p className="samid-pill samid-pill-erro">{error}</p>}
       {list?.groups.map((g) => (
-        <ContaListSection key={g.label} group={g} />
+        <ContaListSection key={g.label} group={g} icon="caixa" />
       ))}
       {!list && !error && <p className="samid-muted">Carregando disponibilidades...</p>}
     </div>

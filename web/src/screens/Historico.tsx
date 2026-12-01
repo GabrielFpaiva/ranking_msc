@@ -7,6 +7,7 @@ import { ApiError, api } from '../api/client';
 import { mesAno, quando } from '../format';
 import { useMCRA } from '../store/useMCRA';
 import type { HistoricoMes, ScoreMes } from '../types';
+import { CardIcon } from '../components/NavIcon';
 
 function Celula({ s }: { s: ScoreMes | null }) {
   if (!s) return <td className="samid-muted">—</td>;
@@ -46,6 +47,7 @@ export function Historico() {
     <section className="samid-card">
       <div className="samid-card-head">
         <div>
+          <CardIcon name="executivo" />
           <div className="samid-eyebrow">Nosso score, não a posição oficial do Ranking</div>
           <h2 className="samid-card-title">Histórico do score</h2>
         </div>

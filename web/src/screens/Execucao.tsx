@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import { api } from '../api/client';
 import { useMCRA } from '../store/useMCRA';
 import type { LogEntry } from '../types';
+import { CardIcon } from '../components/NavIcon';
 
 const STEPS = [
   { id: 'ingestao', label: 'Ingestão' },
@@ -35,6 +36,7 @@ export function Execucao() {
       <section className="samid-card">
         <div className="samid-card-head">
           <div>
+            <CardIcon name="execucao" />
             <div className="samid-eyebrow">Pipeline · última execução</div>
             <h2 className="samid-card-title">
               {lastRun ? `${lastRun.competencia} · ${lastRun.siconfi}` : 'Nenhuma execução nesta sessão'}

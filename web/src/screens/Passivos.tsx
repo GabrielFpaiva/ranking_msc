@@ -49,7 +49,7 @@ export function Passivos() {
     <div className="samid-stack">
       {error && <p className="samid-pill samid-pill-erro">{error}</p>}
       {list?.groups.map((g) => (
-        <ContaListSection key={g.label} group={g} />
+        <ContaListSection key={g.label} group={g} icon="passivos" />
       ))}
       {!list && !error && <p className="samid-muted">Carregando obrigações...</p>}
     </div>

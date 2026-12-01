@@ -6,6 +6,7 @@ import { useEffect, useState } from 'react';
 import { ApiError, api } from '../api/client';
 import { useMCRA } from '../store/useMCRA';
 import type { CapagEstimada } from '../types';
+import { CardIcon } from '../components/NavIcon';
 
 const FAIXAS: Record<string, string> = {
   Endividamento: 'A < 60% · B < 100% · C ≥ 100%',
@@ -42,6 +43,7 @@ export function Capag() {
     <section className="samid-card">
       <div className="samid-card-head">
         <div>
+          <CardIcon name="executivo" />
           <div className="samid-eyebrow">Estimativa pela MSC — a nota oficial é do Tesouro</div>
           <h2 className="samid-card-title">CAPAG estimada</h2>
         </div>

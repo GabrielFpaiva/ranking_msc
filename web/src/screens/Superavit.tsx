@@ -5,6 +5,7 @@ import { api } from '../api/client';
 import { useMCRA } from '../store/useMCRA';
 import { fmtBRL } from '../format';
 import type { SuperavitData } from '../types';
+import { CardIcon } from '../components/NavIcon';
 
 export function Superavit() {
   const { siconfi, competencia } = useMCRA();
@@ -62,6 +63,7 @@ export function Superavit() {
         <section className="samid-card">
           <div className="samid-card-head">
             <div>
+              <CardIcon name="superavit" />
               <div className="samid-eyebrow">Superávit · resultado financeiro por FR</div>
               <h2 className="samid-card-title">Consolidado da competência ativa</h2>
             </div>

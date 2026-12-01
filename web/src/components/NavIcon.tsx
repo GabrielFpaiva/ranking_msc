@@ -72,3 +72,12 @@ export function NavIcon({ name, size = 18 }: NavIconProps) {
     </svg>
   );
 }
+
+/** Ícone do card principal da tela (F7-20): quadradinho vermelho-claro à esquerda do título. */
+export function CardIcon({ name }: { name: IconName }) {
+  return (
+    <span className="samid-card-icon">
+      <NavIcon name={name} size={20} />
+    </span>
+  );
+}

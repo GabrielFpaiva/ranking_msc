@@ -5,6 +5,7 @@ import { useEffect, useState } from 'react';
 
 import { ApiError, api } from '../api/client';
 import type { Dispensada } from '../types';
+import { CardIcon } from '../components/NavIcon';
 
 function quando(iso: string): string {
   return new Date(iso).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' });
@@ -44,6 +45,7 @@ export function Dispensadas() {
     <section className="samid-card">
       <div className="samid-card-head">
         <div>
+          <CardIcon name="pendencias" />
           <div className="samid-eyebrow">Valem para todos os meses, prévia e homologada</div>
           <h2 className="samid-card-title">Pendências dispensadas</h2>
         </div>

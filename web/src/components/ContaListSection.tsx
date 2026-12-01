@@ -1,5 +1,6 @@
 import { useDrawer } from '../store/useDrawer';
 import { fmtBRL } from '../format';
+import { CardIcon, type IconName } from './NavIcon';
 import type { ContaListGroup } from '../types';
 
 function summarizeFR(fr: string | null): string {
@@ -11,14 +12,16 @@ function summarizeFR(fr: string | null): string {
 
 interface ContaListSectionProps {
   group: ContaListGroup;
+  icon?: IconName;
 }
 
-export function ContaListSection({ group }: ContaListSectionProps) {
+export function ContaListSection({ group, icon }: ContaListSectionProps) {
   const { openConta } = useDrawer();
   return (
     <section className="samid-card">
       <div className="samid-card-head">
         <div>
+          {icon && <CardIcon name={icon} />}
           <div className="samid-eyebrow">{group.prefixes.join(' · ')}</div>
           <h2 className="samid-card-title">{group.label}</h2>
         </div>

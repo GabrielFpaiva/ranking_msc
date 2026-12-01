@@ -9,6 +9,7 @@ import { useEffect, useState } from 'react';
 
 import { ApiError, api } from '../api/client';
 import type { Entrega, EntregasResponse } from '../types';
+import { CardIcon } from '../components/NavIcon';
 
 const ANO_ATUAL = new Date().getFullYear();
 const ANOS = Array.from({ length: 5 }, (_, i) => ANO_ATUAL - i);
@@ -171,6 +172,7 @@ export default function Entregas() {
       <section className="samid-card">
         <div className="samid-card-head">
           <div>
+            <CardIcon name="entregas" />
             <div className="samid-eyebrow">Gestão da Informação</div>
             <h2 className="samid-card-title">
               {busy ? 'Carregando...' : 'Entregas ao Siconfi'}

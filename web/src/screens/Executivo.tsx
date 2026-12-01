@@ -7,6 +7,7 @@ import { ScoreChart } from '../components/charts/ScoreChart';
 import { useDrawer } from '../store/useDrawer';
 import { useMCRA } from '../store/useMCRA';
 import type { Banda, Recommendation, Score, ScoreHistory } from '../types';
+import { CardIcon } from '../components/NavIcon';
 
 const BAND_COLOR: Record<Banda, string> = {
   A: 'var(--samid-band-a)',
@@ -131,6 +132,7 @@ export function Executivo() {
         <section className="samid-card">
           <div className="samid-card-head">
             <div>
+              <CardIcon name="executivo" />
               <div className="samid-eyebrow">Pontos de atenção · ações sugeridas</div>
               <h2 className="samid-card-title">{recos.length} recomendação(ões)</h2>
             </div>
