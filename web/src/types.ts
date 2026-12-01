@@ -50,6 +50,20 @@ export interface HistoricoMes {
   homologada: ScoreMes | null;
 }
 
+/** CAPAG estimada (F7-19): indicadores pelas MSCs de dezembro; não é a nota oficial. */
+export interface IndicadorCapag {
+  nome: string;
+  valor: number;
+  nota: string;
+}
+
+export interface CapagEstimada {
+  ano: number;
+  indicadores: IndicadorCapag[];
+  nota: string;
+  nota_se_icf_a: string;
+}
+
 /** Linha do balancete (F7-16): saldos devedor − credor (negativo = credor). */
 export interface LinhaBalancete {
   conta_contabil: string;

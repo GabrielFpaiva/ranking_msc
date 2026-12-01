@@ -24,6 +24,7 @@ from app.api.deps import PROJECT_ROOT, absolute_uso_dir, get_logger, get_setting
 from app.api.routes import auth as auth_routes
 from app.api.routes import balancete as balancete_routes
 from app.api.routes import caixa as caixa_routes
+from app.api.routes import capag as capag_routes
 from app.api.routes import compare as compare_routes
 from app.api.routes import competencias as competencias_routes
 from app.api.routes import contas as contas_routes
@@ -138,6 +139,7 @@ app.include_router(invites_routes.router)
 app.include_router(run_routes.router)
 app.include_router(previas_routes.router)
 app.include_router(homologada_routes.router)
+app.include_router(capag_routes.router)
 app.include_router(competencias_routes.router)
 app.include_router(score_routes.router)
 app.include_router(summary_routes.router)

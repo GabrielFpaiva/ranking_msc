@@ -37,6 +37,7 @@ const NAV_GROUPS: NavGroup[] = [
     items: [
       { to: '/executivo', label: 'Executivo', icon: 'executivo' },
       { to: '/historico', label: 'Histórico do score', icon: 'executivo' },
+      { to: '/capag', label: 'CAPAG estimada', icon: 'executivo' },
       { to: '/comparar', label: 'Comparar', icon: 'comparar' },
       { to: '/entregas', label: 'Entregas', icon: 'entregas' },
     ],
