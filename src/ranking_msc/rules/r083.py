@@ -11,7 +11,7 @@ Lógica:
     gerar dados reais. Verificação V7 do Ranking Siconfi.
 
     SE existe_snapshot_anterior:
-        Filtra df WHERE po == PO_EXECUTIVO_MUNICIPAL
+        Filtra df pelo PO do poder (Executivo: 10131; R117 usa o Legislativo)
         Agrega SF por conta+ICs para o mês atual e o anterior
         SE os conjuntos de chaves (conta+ICs) são iguais nos dois meses
         E TODAS as linhas têm SF idêntico entre meses → 1 ALERTA global
@@ -27,6 +27,7 @@ Referência:
 from __future__ import annotations
 
 import logging
+from collections.abc import Callable
 from typing import TYPE_CHECKING
 
 import pandas as pd
@@ -80,6 +81,150 @@ def _aggregate_sf(df: pd.DataFrame, group_keys: list[str]) -> pd.DataFrame:
     return work.groupby(group_keys, as_index=False, dropna=False)[sf_cols].sum()
 
 
+def comparar_com_mes_anterior(
+    df: pd.DataFrame,
+    context: EngineContext,
+    *,
+    rule_id: str,
+    selecionar_po: Callable[[pd.Series], pd.Series],
+    poder: str,
+) -> list[dict[str, object]]:
+    """Compara os saldos finais de um poder (filtro de PO) com os do mês anterior.
+
+    Lê a matriz do mês anterior (mesmo ente e origem) por
+    ``context.get_store()``. Se o snapshot
+    anterior não existir, a regra é saltada silenciosamente. Erros de I/O
+    propagam para o engine como erro operacional.
+
+    Args:
+        df: DataFrame normalizado do mês atual.
+        context: metadados da execução (competência, siconfi, settings).
+
+    Returns:
+        Pendências (dicts): 0 ou 1 (ALERTA global se 100% idêntico).
+    """
+    _extra = {"regra_id": rule_id, "competencia": context.competencia}
+
+    if "po" not in df.columns:
+        logger.warning(
+            "%s: coluna 'po' ausente no DataFrame — regra desativada.",
+            rule_id,
+            extra=_extra,
+        )
+        return []
+
+    # Filtra registros do Poder Executivo municipal
+    df_exec = df[selecionar_po(df["po"].astype(str).str.strip())]
+    if df_exec.empty:
+        return []
+
+    prev_comp = _prev_competencia(context.competencia)
+
+    try:
+        prev_df = context.get_store().load_msc(context.ref(prev_comp))
+    except SnapshotNotFoundError:
+        logger.info(
+            "%s: snapshot do mês anterior (%s) ausente — regra saltada.",
+            rule_id,
+            prev_comp,
+            extra=_extra,
+        )
+        return []
+    except SnapshotError:
+        logger.error(
+            "%s: falha ao ler snapshot do mês anterior (%s) — erro operacional.",
+            rule_id,
+            prev_comp,
+            extra=_extra,
+            exc_info=True,
+        )
+        raise
+
+    if prev_df.empty:
+        return []
+
+    # Filtra executivo no snapshot anterior também
+    if "po" in prev_df.columns:
+        prev_exec = prev_df[
+            selecionar_po(prev_df["po"].astype(str).str.strip())
+        ]
+    else:
+        prev_exec = prev_df
+
+    if prev_exec.empty:
+        return []
+
+    # Determina chaves IC disponíveis em ambos os DFs
+    ic_n = [c for c in _IC_COLS if c in df_exec.columns]
+    ic_p = [c for c in _IC_COLS if c in prev_exec.columns]
+    ic_keys = [c for c in ic_n if c in ic_p]
+
+    if "conta_contabil" not in df_exec.columns or "conta_contabil" not in prev_exec.columns:
+        return []
+
+    group_keys = ["conta_contabil"] + ic_keys
+
+    agg_atual = _aggregate_sf(df_exec, group_keys)
+    agg_ant = _aggregate_sf(prev_exec, group_keys)
+
+    if agg_atual.empty or agg_ant.empty:
+        return []
+
+    # Sufixos para desambiguar colunas de SF após o merge
+    merged = agg_atual.merge(
+        agg_ant, on=group_keys, how="inner", suffixes=("_atual", "_ant")
+    )
+
+    if merged.empty:
+        return []
+
+    # KEY-SET CHECK: o inner merge descarta silenciosamente chaves que só
+    # existem num dos lados. Se o resultado tem menos linhas do que qualquer
+    # um dos lados, há contas novas ou removidas — os meses NÃO são
+    # estruturalmente iguais, logo não se trata de copy-paste.
+    if len(merged) != len(agg_atual) or len(merged) != len(agg_ant):
+        return []
+
+    # Verifica se TODOS os saldos são idênticos (dentro de tolerância zero —
+    # cópias de arquivo têm valores exatamente iguais)
+    sf_cols_atual = [c for c in merged.columns if c.endswith("_atual")]
+    sf_cols_ant = [c for c in merged.columns if c.endswith("_ant")]
+
+    todos_identicos = True
+    for col_a, col_p in zip(sf_cols_atual, sf_cols_ant, strict=False):
+        diff = (merged[col_a] - merged[col_p]).abs()
+        if diff.max() > 0:
+            todos_identicos = False
+            break
+
+    if not todos_identicos:
+        return []
+
+    n_contas = len(merged)
+    logger.warning(
+        "%s: %d conta(s) do poder com SF idêntico ao mês anterior (%s). "
+        "Possível copy-paste do arquivo. competência=%s",
+        rule_id,
+        n_contas,
+        prev_comp,
+        context.competencia,
+        extra=_extra,
+    )
+
+    return [{
+        "severidade": "ALERTA",
+        "conta_contabil": "",
+        "descricao": (
+            f"Dados do Poder {poder} idênticos "
+            f"ao mês anterior ({prev_comp}) em {n_contas} conta(s). "
+            "Possível copy-paste do arquivo MSC."
+        ),
+        "valor_esperado": "saldos com diferença em relação ao mês anterior",
+        "valor_encontrado": f"100% idêntico ao mês {prev_comp}",
+        "competencia": context.competencia,
+    }]
+
+
 @register_rule
 class R083(Rule):
     """Detecta dados do Poder Executivo idênticos ao mês anterior."""
@@ -89,133 +234,9 @@ class R083(Rule):
     dimensao = "Temporal"
 
     def execute(self, df: pd.DataFrame, context: EngineContext) -> pd.DataFrame:
-        """Compara saldos finais do executivo entre o mês atual e o anterior.
-
-        Lê a matriz do mês anterior (mesmo ente e origem) por
-        ``context.get_store()``. Se o snapshot
-        anterior não existir, a regra é saltada silenciosamente. Erros de I/O
-        propagam para o engine como erro operacional.
-
-        Args:
-            df: DataFrame normalizado do mês atual.
-            context: metadados da execução (competência, siconfi, settings).
-
-        Returns:
-            DataFrame de pendências — 0 ou 1 linha (ALERTA global se 100% idêntico).
-        """
-        _extra = {"regra_id": self.rule_id, "competencia": context.competencia}
-
-        if "po" not in df.columns:
-            logger.warning(
-                "R083: coluna 'po' ausente no DataFrame — regra desativada.",
-                extra=_extra,
-            )
-            return self.build_issues([])
-
-        # Filtra registros do Poder Executivo municipal
-        df_exec = df[df["po"].astype(str).str.strip() == _PO_EXECUTIVO_MUNICIPAL]
-        if df_exec.empty:
-            return self.build_issues([])
-
-        prev_comp = _prev_competencia(context.competencia)
-
-        try:
-            prev_df = context.get_store().load_msc(context.ref(prev_comp))
-        except SnapshotNotFoundError:
-            logger.info(
-                "R083: snapshot do mês anterior (%s) ausente — regra saltada.",
-                prev_comp,
-                extra=_extra,
-            )
-            return self.build_issues([])
-        except SnapshotError:
-            logger.error(
-                "R083: falha ao ler snapshot do mês anterior (%s) — erro operacional.",
-                prev_comp,
-                extra=_extra,
-                exc_info=True,
-            )
-            raise
-
-        if prev_df.empty:
-            return self.build_issues([])
-
-        # Filtra executivo no snapshot anterior também
-        if "po" in prev_df.columns:
-            prev_exec = prev_df[
-                prev_df["po"].astype(str).str.strip() == _PO_EXECUTIVO_MUNICIPAL
-            ]
-        else:
-            prev_exec = prev_df
-
-        if prev_exec.empty:
-            return self.build_issues([])
-
-        # Determina chaves IC disponíveis em ambos os DFs
-        ic_n = [c for c in _IC_COLS if c in df_exec.columns]
-        ic_p = [c for c in _IC_COLS if c in prev_exec.columns]
-        ic_keys = [c for c in ic_n if c in ic_p]
-
-        if "conta_contabil" not in df_exec.columns or "conta_contabil" not in prev_exec.columns:
-            return self.build_issues([])
-
-        group_keys = ["conta_contabil"] + ic_keys
-
-        agg_atual = _aggregate_sf(df_exec, group_keys)
-        agg_ant = _aggregate_sf(prev_exec, group_keys)
-
-        if agg_atual.empty or agg_ant.empty:
-            return self.build_issues([])
-
-        # Sufixos para desambiguar colunas de SF após o merge
-        merged = agg_atual.merge(
-            agg_ant, on=group_keys, how="inner", suffixes=("_atual", "_ant")
-        )
-
-        if merged.empty:
-            return self.build_issues([])
-
-        # KEY-SET CHECK: o inner merge descarta silenciosamente chaves que só
-        # existem num dos lados. Se o resultado tem menos linhas do que qualquer
-        # um dos lados, há contas novas ou removidas — os meses NÃO são
-        # estruturalmente iguais, logo não se trata de copy-paste.
-        if len(merged) != len(agg_atual) or len(merged) != len(agg_ant):
-            return self.build_issues([])
-
-        # Verifica se TODOS os saldos são idênticos (dentro de tolerância zero —
-        # cópias de arquivo têm valores exatamente iguais)
-        sf_cols_atual = [c for c in merged.columns if c.endswith("_atual")]
-        sf_cols_ant = [c for c in merged.columns if c.endswith("_ant")]
-
-        todos_identicos = True
-        for col_a, col_p in zip(sf_cols_atual, sf_cols_ant, strict=False):
-            diff = (merged[col_a] - merged[col_p]).abs()
-            if diff.max() > 0:
-                todos_identicos = False
-                break
-
-        if not todos_identicos:
-            return self.build_issues([])
-
-        n_contas = len(merged)
-        logger.warning(
-            "R083: %d conta(s) do executivo com SF idêntico ao mês anterior (%s). "
-            "Possível copy-paste do arquivo. competência=%s",
-            n_contas,
-            prev_comp,
-            context.competencia,
-            extra=_extra,
-        )
-
-        return self.build_issues([{
-            "severidade": "ALERTA",
-            "conta_contabil": "",
-            "descricao": (
-                f"Dados do Poder Executivo (PO={_PO_EXECUTIVO_MUNICIPAL}) idênticos "
-                f"ao mês anterior ({prev_comp}) em {n_contas} conta(s). "
-                "Possível copy-paste do arquivo MSC (SIGEF V7)."
-            ),
-            "valor_esperado": "saldos com diferença em relação ao mês anterior",
-            "valor_encontrado": f"100% idêntico ao mês {prev_comp}",
-            "competencia": context.competencia,
-        }])
+        """Compara os saldos finais do Executivo (PO 10131) com os do mês anterior."""
+        return self.build_issues(comparar_com_mes_anterior(
+            df, context, rule_id=self.rule_id,
+            selecionar_po=lambda po: po == _PO_EXECUTIVO_MUNICIPAL,
+            poder=f"Executivo (PO={_PO_EXECUTIVO_MUNICIPAL})",
+        ))

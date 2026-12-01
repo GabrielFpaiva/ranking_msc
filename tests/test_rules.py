@@ -1737,7 +1737,7 @@ class TestR067:
 class TestR068:
     def _df_8_classes(self) -> pd.DataFrame:
         contas = [f"{c}11110100" for c in range(1, 9)]
-        return _df_completo(contas, ["0"] * 8, ["0"] * 8)
+        return _df_completo(contas, ["0"] * 8, ["0"] * 8, sf_d=[1.0] * 8)
 
     def test_todas_classes_presentes_nao_gera_pendencia(
         self, engine_context: EngineContext
@@ -1754,6 +1754,7 @@ class TestR068:
             ["111110100", "211110100", "311110100", "411110100", "511110100"],
             ["0"] * 5,
             ["0"] * 5,
+            sf_d=[1.0] * 5,
         )
         result = R068().execute(df, engine_context)
         assert len(result) == 3
@@ -1770,7 +1771,7 @@ class TestR068:
     ) -> None:
         """Apenas classe 8 ausente → exatamente 1 pendência."""
         contas = [f"{c}11110100" for c in range(1, 8)]
-        df = _df_completo(contas, ["0"] * 7, ["0"] * 7)
+        df = _df_completo(contas, ["0"] * 7, ["0"] * 7, sf_d=[1.0] * 7)
         result = R068().execute(df, engine_context)
         assert len(result) == 1
         assert "Classe 8" in result.iloc[0]["conta_contabil"]
