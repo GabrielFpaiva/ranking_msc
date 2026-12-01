@@ -3,7 +3,7 @@
 > **Fonte:** Leiaute MSC 2026 (Anexo II, Portaria STN 642), Regras Gerais MSC 2026 (Anexo I),
 > Documento de Validações de Consistência da MSC (Siconfi), MCASP, MDF.
 >
-> **Total: 101 regras** (contagem verificada contra o RULE_REGISTRY em
+> **Total: 104 regras** (contagem verificada contra o RULE_REGISTRY em
 > `tests/test_docs_consistency.py` — atualize este número junto com o código)
 >
 > **Versão:** 2026-03-17
@@ -1223,6 +1223,15 @@ IC_DIGITOS: dict[str, int] = {
   R112 débito em 3.3.1 (D2_00086), R113 débito em 3.3.2 (D2_00087), R114 crédito em 4.5.2
   (D2_00088), R115 crédito no almoxarifado 1.1.5.6.1 (D2_00093).
 - R116 (FR, D1_00037): FR com base 000–499 (União) e valor → uma pendência por conta.
+
+---
+
+#### R117–R119 e R068 ampliada — verificações parciais completadas (F7-18)
+- R117 (Temporal, ALERTA, D1_00024): R083 para o Legislativo (PO 2xxxx); a comparação com o
+  mês anterior virou `r083.comparar_com_mes_anterior`.
+- R118 (Interconta, ERRO, D2_00083): SF devedor de 7.2.1 = SF credor de 8.2.1 (DDR).
+- R119 (AI, ERRO, D1_00044): AI obrigatório nas contas de RP da lista oficial, linhas com valor.
+- R068 (D1_00028): a classe passa a exigir valor diferente de zero, não só presença.
 
 ---
 
